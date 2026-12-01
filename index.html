@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handschrift Studio</title>
+<style>
+:root {
+  --bg: #f4f1ea; --panel: #fffdf8; --ink: #1f2330; --muted: #6b6f7c; --line: #e2ddd1;
+  --accent: #2b4fd8; --accent-ink: #fff; --ok: #2f8f5b; --warn: #c2453a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+nav { display: flex; gap: 4px; }
+nav button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; font: inherit; color: var(--muted); cursor: pointer; }
+nav button.active { background: var(--ink); color: #fff; }
+main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+.view { display: none; } .view.active { display: block; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button.btn { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+button.btn:hover { border-color: #c9c2b2; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.danger { color: var(--warn); }
+.muted { color: var(--muted); font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+
+/* Schrift anlegen */
+.font-layout { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 20px; align-items: start; }
+.capture-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.capture-char { font-size: 44px; font-family: Georgia, serif; line-height: 1; }
+#pad { width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; background: #fff; touch-action: none; display: block; cursor: crosshair; }
+.variants { display: flex; gap: 8px; margin-top: 12px; min-height: 64px; flex-wrap: wrap; }
+.variant { width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: #fff; position: relative; }
+.variant svg { width: 100%; height: 100%; }
+.variant button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 12px; line-height: 1; cursor: pointer; padding: 0; }
+.mix { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-height: 20px; }
+.mix svg { width: 100%; aspect-ratio: 1; }
+.mix:empty { display: none; }
+.charset h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+.chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.chars button { height: 46px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: 18px Georgia, serif; cursor: pointer; position: relative; }
+.chars button.has { background: #eef6f0; border-color: #b9dcc6; }
+.chars button.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chars button small { position: absolute; bottom: 2px; right: 4px; font: 10px -apple-system, sans-serif; color: var(--ok); }
+.progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 2px; }
+.progress div { height: 100%; background: var(--ok); width: 0; transition: width .2s; }
+
+/* Schreiben */
+.write-layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+.controls { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 100px); overflow: auto; }
+textarea { width: 100%; min-height: 170px; font: 15px/1.5 inherit; font-family: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+label.ctl { display: grid; grid-template-columns: 110px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
+label.ctl output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; width: 100%; }
+.swatches { display: flex; gap: 8px; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatch.sel { box-shadow: 0 0 0 2px var(--ink); }
+.pages { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.page { width: 100%; max-width: 760px; box-shadow: 0 2px 14px rgba(40,30,10,.12); border-radius: 3px; background: #fff; }
+.page svg { display: block; width: 100%; height: auto; }
+.warn { color: var(--warn); font-size: 13px; }
+.empty { text-align: center; padding: 60px 20px; }
+
+@media (max-width: 900px) {
+  .font-layout, .write-layout { grid-template-columns: 1fr; }
+  .controls { position: static; max-height: none; }
+  main { padding: 16px; }
+}
+@media print {
+  @page { size: 834.24px 1078.82px; margin: 0; }
+  header, .controls, #view-font { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .write-layout { display: block; }
+  .pages { gap: 0; }
+  .page { box-shadow: none; max-width: none; width: 834.24px; break-after: page; border-radius: 0; }
+  .page .missing { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>✍️ Handschrift Studio</h1>
+  <nav>
+    <button data-view="font" class="active">1 · Handschrift anlegen</button>
+    <button data-view="write">2 · Schreiben</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 1: Schrift anlegen -->
+  <section id="view-font" class="view active">
+    <div class="font-layout">
+      <div class="card">
+        <div class="capture-head">
+          <div>
+            <div class="muted">Schreibe dieses Zeichen</div>
+            <div class="capture-char" id="cur-char">a</div>
+          </div>
+          <div class="muted" style="text-align:right">Variante <b id="var-count">1</b> von max. 8<br>3–5 Varianten pro Zeichen = natürlich</div>
+        </div>
+        <canvas id="pad"></canvas>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="save-next" title="Enter">Speichern &amp; weiter ↵</button>
+          <button class="btn" id="save-again" title="Shift+Enter">Speichern &amp; noch eine</button>
+          <button class="btn" id="undo" title="⌘Z">Rückgängig</button>
+          <button class="btn" id="clear">Leeren</button>
+        </div>
+        <p class="muted">Schreib auf der mittleren Linie (Grundlinie). Kleinbuchstaben bis zur gestrichelten Linie, Großbuchstaben bis zur oberen Linie. Am besten mit Apple Pencil auf dem iPad.</p>
+        <h2 style="margin-top:14px">Gespeicherte Varianten</h2>
+        <div class="variants" id="variants"></div>
+        <h2 style="margin-top:16px">So mischt die App deine Varianten</h2>
+        <div class="mix" id="mix"></div>
+        <div class="muted" id="mix-note"></div>
+      </div>
+
+      <div class="card charset">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">Zeichensatz</h2>
+          <div class="row">
+            <button class="btn" id="font-export">Handschrift sichern</button>
+            <button class="btn" id="font-import">Laden…</button>
+            <input type="file" id="font-file" accept=".json" hidden>
+          </div>
+        </div>
+        <div class="progress"><div id="progress"></div></div>
+        <div class="muted" id="progress-text"></div>
+        <div id="charsets"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2: Schreiben -->
+  <section id="view-write" class="view">
+    <div class="write-layout">
+      <div class="controls">
+        <div class="card">
+          <h2>Text</h2>
+          <textarea id="text"></textarea>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <h2 style="margin:0">Papier &amp; Stift</h2>
+          <select id="paper">
+            <option value="lined">Liniert</option>
+            <option value="college">Collegeblock (liniert + Rand)</option>
+            <option value="squared">Kariert</option>
+            <option value="dotted">Gepunktet</option>
+            <option value="blank">Blanko</option>
+          </select>
+          <select id="paperColor">
+            <option value="#ffffff">Weiß</option>
+            <option value="#fbf6e9">Creme</option>
+            <option value="#fdf8c8">Gelb (Notizblock)</option>
+          </select>
+          <select id="pen">
+            <option value="ballpoint">Kugelschreiber</option>
+            <option value="fineliner">Fineliner</option>
+            <option value="gel">Gelstift</option>
+            <option value="pencil">Bleistift</option>
+          </select>
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0">Schrift</h2>
+          <label class="ctl">Größe <input type="range" id="size" min="8" max="40" step="0.5"><output></output></label>
+          <label class="ctl">Zeilenabstand <input type="range" id="lineHeight" min="18" max="70" step="1"><output></output></label>
+          <label class="ctl">Buchstabenabstand <input type="range" id="tracking" min="-10" max="40" step="1"><output></output></label>
+          <label class="ctl">Neigung <input type="range" id="slant" min="-30" max="40" step="1"><output></output></label>
+          <label class="ctl">Strichstärke <input type="range" id="width" min="0.6" max="4" step="0.1"><output></output></label>
+          <label class="ctl">Natürlichkeit <input type="range" id="variation" min="0" max="100" step="1"><output></output></label>
+          <button class="btn" id="reroll">🎲 Neu würfeln</button>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0">Export</h2>
+          <button class="btn primary" id="exp-goodnotes">Für GoodNotes (bearbeitbare Tinte)</button>
+          <button class="btn" id="exp-pdf">PDF (Drucken → Als PDF sichern)</button>
+          <button class="btn" id="exp-svg">SVG (Vektor, je Seite)</button>
+          <div class="muted">GoodNotes: lädt eine <code>.json</code>, die <code>goodnotes_export.py</code> in eine <code>.goodnotes</code>-Datei umwandelt. Jeder Buchstabe ist dort echter, einzeln bearbeitbarer Strich.</div>
+        </div>
+      </div>
+      <div>
+        <div id="missing" class="warn" style="margin-bottom:10px"></div>
+        <div class="pages" id="pages"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ---------- Grundlagen ----------
+const PAGE = { w: 834.24, h: 1078.82 };   // GoodNotes "Standard"-Seite in Seiteneinheiten
+const CHARSETS = [
+  ["Kleinbuchstaben", "abcdefghijklmnopqrstuvwxyzäöüß"],
+  ["Großbuchstaben", "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"],
+  ["Ziffern", "0123456789"],
+  ["Satzzeichen", ".,:;!?-–\"„“'()/&+=@€%*#"],
+];
+const ALL_CHARS = CHARSETS.map(c => c[1]).join("");
+const MAX_VARIANTS = 8;
+const INKS = {
+  ballpoint: { colors: ["#1c3a94", "#1d1f24", "#b3261e", "#1f6b3a"], opacity: 0.93, width: 1.4 },
+  fineliner: { colors: ["#111318", "#1840b8", "#c0392b", "#6b2fa3"], opacity: 1, width: 1.7 },
+  gel: { colors: ["#0d2a8a", "#101010", "#d13a7a", "#0f7f7a"], opacity: 0.97, width: 2.1 },
+  pencil: { colors: ["#55575c", "#3a3b3f"], opacity: 0.78, width: 1.3 },
+};
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+// Schrift: { glyphs: { "a": [ {strokes: [[[x,y],...],...], w}, ... ] } }
+// Einheiten: Großbuchstabenhöhe = 1, Grundlinie bei y = 0, nach oben negativ.
+let font = store.get("hs-font", { glyphs: {} });
+const saveFont = () => store.set("hs-font", font);
+
+const defaults = {
+  text: "Liebe Lena,\n\nvielen Dank für deinen Brief! Ich habe mich riesig gefreut. Hier ist alles gut, nur das Wetter könnte besser sein.\n\nBis bald und liebe Grüße!",
+  paper: "lined", paperColor: "#ffffff", pen: "ballpoint", color: "#1c3a94",
+  size: 17, lineHeight: 34, tracking: 8, slant: 6, width: 1.4, variation: 55, seed: 1,
+};
+let settings = Object.assign({}, defaults, store.get("hs-settings", {}));
+const saveSettings = () => store.set("hs-settings", settings);
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Mischen: aus mehreren Varianten wird jedes Mal ein neues Zeichen ----------
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const strokeLen = s => s.reduce((a, p, i) => i ? a + dist(p, s[i - 1]) : 0, 0);
+function resample(s, n) {
+  if (n === 1 || s.length === 1) {
+    const c = s.reduce((a, p) => [a[0] + p[0] / s.length, a[1] + p[1] / s.length], [0, 0]);
+    return Array.from({ length: n }, () => c.slice());
+  }
+  const total = strokeLen(s), out = [s[0].slice()];
+  let seg = 1, acc = 0;
+  for (let k = 1; k < n - 1; k++) {
+    const target = total * k / (n - 1);
+    while (seg < s.length - 1 && acc + dist(s[seg - 1], s[seg]) < target) { acc += dist(s[seg - 1], s[seg]); seg++; }
+    const d = dist(s[seg - 1], s[seg]) || 1, t = Math.min(1, (target - acc) / d);
+    out.push([s[seg - 1][0] + (s[seg][0] - s[seg - 1][0]) * t, s[seg - 1][1] + (s[seg][1] - s[seg - 1][1]) * t]);
+  }
+  out.push(s[s.length - 1].slice());
+  return out;
+}
+const pathDist = (a, b) => a.reduce((sum, p, i) => sum + dist(p, b[i]), 0);
+
+// Varianten mit gleicher Strichanzahl werden zufällig gewichtet überblendet.
+function blendGlyph(vars, rnd) {
+  const pick = vars[Math.floor(rnd() * vars.length)];
+  const grp = vars.filter(v => v.strokes.length === pick.strokes.length);
+  if (grp.length < 2) return pick;
+  let ws = grp.map(() => -Math.log(rnd() + 1e-9));   // zufällige Mischungsanteile
+  const sum = ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w / sum);
+  const strokes = pick.strokes.map((ps, si) => {
+    const n = ps.length === 1 ? 1 : Math.max(4, Math.min(120, Math.ceil(strokeLen(ps) / 0.03)));
+    const ref = resample(ps, n), out = ref.map(() => [0, 0]);
+    grp.forEach((g, gi) => {
+      let r = resample(g.strokes[si], n);
+      if (n > 1) { const rev = r.slice().reverse(); if (pathDist(rev, ref) < pathDist(r, ref)) r = rev; }
+      r.forEach((p, i) => { out[i][0] += p[0] * ws[gi]; out[i][1] += p[1] * ws[gi]; });
+    });
+    return out;
+  });
+  return { strokes, w: grp.reduce((a, g, i) => a + g.w * ws[i], 0) };
+}
+
+function pathD(pts) {
+  if (!pts.length) return "";
+  const f = n => n.toFixed(2);
+  if (pts.length === 1) return `M${f(pts[0][0])} ${f(pts[0][1])}l0.01 0.01`;
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mx)} ${f(my)}`;
+  }
+  const l = pts[pts.length - 1];
+  return d + `L${f(l[0])} ${f(l[1])}`;
+}
+
+function download(name, content, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- Navigation ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + b.dataset.view));
+  if (b.dataset.view === "write") render(); else resizePad();
+});
+
+// ---------- 1: Zeichenfläche ----------
+const pad = document.getElementById("pad");
+const ctx = pad.getContext("2d");
+const G = { size: 320, cap: 80, x: 150, base: 220, desc: 280 }; // Hilfslinien in Pad-Koordinaten
+const UNIT = G.base - G.cap;
+let curChar = store.get("hs-cur", "a");
+let strokes = [], active = null, penSeen = false;
+
+function resizePad() {
+  const r = pad.getBoundingClientRect(); if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  pad.width = r.width * dpr; pad.height = r.width * dpr;
+  ctx.setTransform(pad.width / G.size, 0, 0, pad.height / G.size, 0, 0);
+  drawPad();
+}
+function drawPad() {
+  ctx.clearRect(0, 0, G.size, G.size);
+  const line = (y, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.moveTo(10, y); ctx.lineTo(G.size - 10, y); ctx.stroke(); };
+  line(G.cap, "#d6d0c2"); line(G.x, "#d6d0c2", [5, 5]); line(G.base, "#8a93b8"); line(G.desc, "#e6e1d5", [2, 4]);
+  ctx.setLineDash([]);
+  // Hilfsbuchstabe in Grau
+  ctx.fillStyle = "rgba(0,0,0,.05)"; ctx.font = `${UNIT * 1.4}px Georgia`; ctx.textAlign = "center";
+  ctx.fillText(curChar, G.size / 2, G.base);
+  ctx.strokeStyle = "#1c3a94"; ctx.lineWidth = 3.2; ctx.lineCap = ctx.lineJoin = "round";
+  for (const s of strokes) {
+    ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]);
+    if (s.length === 1) ctx.lineTo(s[0][0] + .1, s[0][1] + .1);
+    for (let i = 1; i < s.length; i++) ctx.lineTo(s[i][0], s[i][1]);
+    ctx.stroke();
+  }
+}
+function padPoint(e) {
+  const r = pad.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * G.size, (e.clientY - r.top) / r.height * G.size];
+}
+pad.addEventListener("pointerdown", e => {
+  if (e.pointerType === "pen") penSeen = true;
+  if (penSeen && e.pointerType === "touch") return; // Handballen ignorieren
+  pad.setPointerCapture(e.pointerId);
+  active = [padPoint(e)]; strokes.push(active); drawPad();
+});
+pad.addEventListener("pointermove", e => {
+  if (!active) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) {
+    const p = padPoint(ev), l = active[active.length - 1];
+    if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 1.2) active.push(p);
+  }
+  drawPad();
+});
+const endStroke = () => { active = null; };
+pad.addEventListener("pointerup", endStroke);
+pad.addEventListener("pointercancel", endStroke);
+
+function normalize(rawStrokes) {
+  let minX = Infinity, maxX = -Infinity;
+  for (const s of rawStrokes) for (const p of s) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); }
+  const r = n => Math.round(n * 1000) / 1000;
+  return {
+    strokes: rawStrokes.map(s => s.map(p => [r((p[0] - minX) / UNIT), r((p[1] - G.base) / UNIT)])),
+    w: r((maxX - minX) / UNIT),
+  };
+}
+function saveGlyph(advance) {
+  if (strokes.length) {
+    const list = font.glyphs[curChar] || (font.glyphs[curChar] = []);
+    if (list.length >= MAX_VARIANTS) list.shift();
+    list.push(normalize(strokes));
+    saveFont();
+  }
+  strokes = [];
+  if (advance) {
+    const i = ALL_CHARS.indexOf(curChar);
+    // nächstes Zeichen ohne Variante, sonst einfach das nächste
+    let next = ALL_CHARS[(i + 1) % ALL_CHARS.length];
+    for (let k = 1; k <= ALL_CHARS.length; k++) {
+      const c = ALL_CHARS[(i + k) % ALL_CHARS.length];
+      if (!(font.glyphs[c] || []).length) { next = c; break; }
+    }
+    selectChar(next);
+  } else selectChar(curChar);
+}
+function selectChar(c) {
+  curChar = c; strokes = []; store.set("hs-cur", c);
+  document.getElementById("cur-char").textContent = c;
+  document.getElementById("var-count").textContent = Math.min((font.glyphs[c] || []).length + 1, MAX_VARIANTS);
+  drawPad(); renderVariants(); renderCharsets();
+}
+function glyphSVG(g) {
+  const pad = 0.15, h = 1.7;
+  const vb = `${-pad} ${-1.2} ${Math.max(g.w, 0.3) + pad * 2} ${h}`;
+  return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><g fill="none" stroke="#1c3a94" stroke-width="0.06" stroke-linecap="round" stroke-linejoin="round">${g.strokes.map(s => `<path d="${pathD(s)}"/>`).join("")}</g></svg>`;
+}
+function renderVariants() {
+  const el = document.getElementById("variants");
+  const list = font.glyphs[curChar] || [];
+  el.innerHTML = list.length ? "" : `<span class="muted">Noch keine – schreib das Zeichen oben.</span>`;
+  list.forEach((g, i) => {
+    const d = document.createElement("div"); d.className = "variant"; d.innerHTML = glyphSVG(g);
+    const x = document.createElement("button"); x.textContent = "×"; x.title = "Variante löschen";
+    x.onclick = () => { list.splice(i, 1); if (!list.length) delete font.glyphs[curChar]; saveFont(); selectChar(curChar); };
+    d.appendChild(x); el.appendChild(d);
+  });
+  renderMix(list);
+}
+function renderMix(list) {
+  const el = document.getElementById("mix"), note = document.getElementById("mix-note");
+  const counts = [...new Set(list.map(g => g.strokes.length))];
+  if (list.length < 2) {
+    el.innerHTML = "";
+    note.textContent = "Gib mindestens 2 Varianten – dann sieht jedes Zeichen im Text ein bisschen anders aus (Mischung aus deinen Varianten).";
+    return;
+  }
+  const rnd = mulberry32((Math.random() * 1e9) | 0);
+  el.innerHTML = Array.from({ length: 8 }, () => glyphSVG(blendGlyph(list, rnd))).join("");
+  note.textContent = counts.length > 1
+    ? `Tipp: Deine Varianten haben unterschiedlich viele Striche (${counts.join(", ")}). Gemischt werden nur Varianten mit gleicher Strichanzahl – schreib das Zeichen am besten immer in gleich vielen Zügen.`
+    : "Jedes Zeichen im Text ist eine neue, zufällige Mischung deiner Varianten.";
+}
+function renderCharsets() {
+  const el = document.getElementById("charsets"); el.innerHTML = "";
+  let done = 0;
+  for (const [name, chars] of CHARSETS) {
+    const h = document.createElement("h3"); h.textContent = name; el.appendChild(h);
+    const grid = document.createElement("div"); grid.className = "chars";
+    for (const c of chars) {
+      const n = (font.glyphs[c] || []).length; if (n) done++;
+      const b = document.createElement("button");
+      b.className = (n ? "has " : "") + (c === curChar ? "sel" : "");
+      b.innerHTML = `${c.replace("&", "&amp;").replace("<", "&lt;")}${n ? `<small>${n}</small>` : ""}`;
+      b.onclick = () => selectChar(c);
+      grid.appendChild(b);
+    }
+    el.appendChild(grid);
+  }
+  document.getElementById("progress").style.width = (done / ALL_CHARS.length * 100) + "%";
+  document.getElementById("progress-text").textContent = `${done} von ${ALL_CHARS.length} Zeichen angelegt`;
+}
+document.getElementById("save-next").onclick = () => saveGlyph(true);
+document.getElementById("save-again").onclick = () => saveGlyph(false);
+document.getElementById("undo").onclick = () => { strokes.pop(); drawPad(); };
+document.getElementById("clear").onclick = () => { strokes = []; drawPad(); };
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("view-font").classList.contains("active")) return;
+  if (e.key === "Enter") { e.preventDefault(); saveGlyph(!e.shiftKey); }
+  if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); strokes.pop(); drawPad(); }
+});
+document.getElementById("font-export").onclick = () => download("meine-handschrift.json", JSON.stringify(font), "application/json");
+document.getElementById("font-import").onclick = () => document.getElementById("font-file").click();
+document.getElementById("font-file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.glyphs) throw new Error();
+    font = data; saveFont(); selectChar(curChar);
+  } catch { alert("Diese Datei ist keine gültige Handschrift."); }
+  e.target.value = "";
+};
+window.addEventListener("resize", resizePad);
+
+// ---------- 2: Schreiben ----------
+const text = document.getElementById("text");
+text.value = settings.text;
+text.oninput = () => { settings.text = text.value; saveSettings(); scheduleRender(); };
+for (const id of ["paper", "paperColor", "pen"]) {
+  const el = document.getElementById(id); el.value = settings[id];
+  el.onchange = () => {
+    settings[id] = el.value;
+    if (id === "pen") { const ink = INKS[el.value]; settings.color = ink.colors[0]; settings.width = ink.width; syncRanges(); }
+    saveSettings(); renderSwatches(); render();
+  };
+}
+const RANGES = { size: v => v, lineHeight: v => v, tracking: v => v, slant: v => v + "°", width: v => v, variation: v => v + "%" };
+function syncRanges() {
+  for (const id in RANGES) {
+    const el = document.getElementById(id); el.value = settings[id];
+    el.nextElementSibling.textContent = RANGES[id](settings[id]);
+  }
+}
+for (const id in RANGES) {
+  const el = document.getElementById(id);
+  el.oninput = () => { settings[id] = +el.value; el.nextElementSibling.textContent = RANGES[id](settings[id]); saveSettings(); scheduleRender(); };
+}
+syncRanges();
+function renderSwatches() {
+  const el = document.getElementById("swatches"); el.innerHTML = "";
+  for (const c of INKS[settings.pen].colors) {
+    const s = document.createElement("div"); s.className = "swatch" + (c === settings.color ? " sel" : "");
+    s.style.background = c; s.onclick = () => { settings.color = c; saveSettings(); renderSwatches(); render(); };
+    el.appendChild(s);
+  }
+}
+renderSwatches();
+document.getElementById("reroll").onclick = () => { settings.seed = (Math.random() * 1e9) | 0; saveSettings(); render(); };
+
+let renderTimer;
+function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(render, 60); }
+
+const FALLBACK = { "„": "\"", "“": "\"", "–": "-" };
+function variantsFor(c) {
+  return font.glyphs[c] || font.glyphs[FALLBACK[c]] ||
+    (c !== c.toLowerCase() && font.glyphs[c.toLowerCase()]) || null;
+}
+function avgWidth(c) {
+  const v = variantsFor(c); if (!v) return 0.5;
+  return v.reduce((a, g) => a + g.w, 0) / v.length;
+}
+
+// Text → Seiten mit einzelnen Strichen (in GoodNotes-Seiteneinheiten)
+function layout() {
+  const rnd = mulberry32(settings.seed);
+  const R = () => rnd() - 0.5;
+  const S = settings.size, LH = settings.lineHeight, v = settings.variation / 100;
+  const slant = Math.tan(settings.slant * Math.PI / 180);
+  const track = settings.tracking / 100 * S;
+  const left = settings.paper === "college" ? 96 : 64, right = PAGE.w - 52;
+  const firstBase = 96 + LH, bottom = PAGE.h - 56;
+  const pages = []; const missing = new Set();
+  let page, x, base, lineSlope;
+  const newPage = () => { page = { glyphs: [] }; pages.push(page); base = firstBase; newLineState(); };
+  const newLineState = () => { x = left + R() * S * 0.25 * v; lineSlope = R() * 0.012 * v; };
+  const newLine = () => { base += LH; if (base > bottom) newPage(); else newLineState(); };
+  newPage();
+
+  const placeChar = c => {
+    const vars = variantsFor(c);
+    if (!vars) { missing.add(c); const w = 0.55 * S; page.glyphs.push({ missing: true, x, y: base - S, w, h: S }); x += w + track; return; }
+    const g = blendGlyph(vars, rnd);
+    const sx = S * (1 + R() * 0.14 * v), sy = sx * (1 + R() * 0.08 * v);
+    const k = slant + R() * 0.14 * v;
+    const dy = R() * S * 0.09 * v + (x - left) * lineSlope;
+    const wob = S * 0.012 * v;
+    const out = g.strokes.map(s => {
+      const ph = rnd() * 6.28, ax = R() * wob, ay = R() * wob, fq = 2 + rnd() * 3;
+      return s.map(([gx, gy], i) => {
+        const t = i / Math.max(1, s.length - 1);
+        return [
+          x + (gx - k * gy) * sx + ax + Math.sin(t * fq + ph) * wob,
+          base + dy + gy * sy + ay + Math.cos(t * fq + ph) * wob,
+        ];
+      });
+    });
+    page.glyphs.push({ char: c, strokes: out });
+    x += g.w * sx + track * (1 + R() * 0.8 * v) + S * 0.06;
+  };
+
+  for (const para of settings.text.split("\n")) {
+    const words = para.split(/ +/).filter(Boolean);
+    for (const word of words) {
+      const ww = [...word].reduce((a, c) => a + avgWidth(c) * S + track + S * 0.06, 0);
+      if (x > left + 1 && x + ww > right) newLine();
+      for (const c of word) {
+        if (x + avgWidth(c) * S > right) newLine();
+        placeChar(c);
+      }
+      x += S * (0.42 + R() * 0.15 * v);
+    }
+    newLine();
+  }
+  // leere letzte Seite entfernen
+  while (pages.length > 1 && !pages[pages.length - 1].glyphs.length) pages.pop();
+  return { pages, missing };
+}
+
+function paperSVG() {
+  const LH = settings.lineHeight, p = settings.paper;
+  let s = `<rect width="${PAGE.w}" height="${PAGE.h}" fill="${settings.paperColor}"/>`;
+  const firstBase = 96 + LH, lineC = "#b8cbe4";
+  if (p === "lined" || p === "college") {
+    for (let y = firstBase; y < PAGE.h - 40; y += LH) s += `<line x1="0" x2="${PAGE.w}" y1="${y}" y2="${y}" stroke="${lineC}" stroke-width="0.8"/>`;
+    if (p === "college") s += `<line x1="84" x2="84" y1="0" y2="${PAGE.h}" stroke="#e59a9a" stroke-width="1"/>`;
+  } else if (p === "squared" || p === "dotted") {
+    const g = LH / 2;
+    const off = firstBase % g;
+    if (p === "squared") {
+      for (let y = off; y < PAGE.h; y += g) s += `<line x1="0" x2="${PAGE.w}" y1="${y}" y2="${y}" stroke="#c9d6e8" stroke-width="0.6"/>`;
+      for (let x = 0; x < PAGE.w; x += g) s += `<line y1="0" y2="${PAGE.h}" x1="${x}" x2="${x}" stroke="#c9d6e8" stroke-width="0.6"/>`;
+    } else {
+      for (let y = off; y < PAGE.h; y += g) for (let x = g; x < PAGE.w; x += g) s += `<circle cx="${x}" cy="${y}" r="0.9" fill="#b5bfcc"/>`;
+    }
+  }
+  return s;
+}
+
+let lastLayout = null;
+function render() {
+  const el = document.getElementById("pages");
+  const nGlyphs = Object.keys(font.glyphs).length;
+  if (!nGlyphs) {
+    el.innerHTML = `<div class="card empty"><h2>Noch keine Handschrift angelegt</h2><p class="muted">Leg unter „1 · Handschrift anlegen“ zuerst ein paar Buchstaben an – dann erscheint dein Text hier in deiner Schrift.</p></div>`;
+    document.getElementById("missing").textContent = ""; lastLayout = null; return;
+  }
+  lastLayout = layout();
+  const ink = INKS[settings.pen];
+  const paper = paperSVG();
+  el.innerHTML = lastLayout.pages.map(pg => {
+    const ink_ = pg.glyphs.map(g => g.missing
+      ? `<rect class="missing" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" fill="none" stroke="#e0a09a" stroke-dasharray="2 2"/>`
+      : g.strokes.map(s => `<path d="${pathD(s)}"/>`).join("")).join("");
+    return `<div class="page"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}">${paper}<g fill="none" stroke="${settings.color}" stroke-opacity="${ink.opacity}" stroke-width="${settings.width}" stroke-linecap="round" stroke-linejoin="round">${ink_}</g></svg></div>`;
+  }).join("");
+  const m = [...lastLayout.missing].filter(c => c.trim());
+  document.getElementById("missing").textContent = m.length ? `Noch nicht angelegt (gestrichelt markiert, nicht im Export): ${m.join(" ")}` : "";
+}
+
+// ---------- Export ----------
+document.getElementById("exp-pdf").onclick = () => { render(); window.print(); };
+document.getElementById("exp-svg").onclick = () => {
+  if (!lastLayout) return;
+  document.querySelectorAll("#pages .page svg").forEach((svg, i) => {
+    const clone = svg.cloneNode(true); clone.querySelectorAll(".missing").forEach(n => n.remove());
+    download(`handschrift-seite-${i + 1}.svg`, clone.outerHTML, "image/svg+xml");
+  });
+};
+document.getElementById("exp-goodnotes").onclick = () => {
+  if (!lastLayout) return;
+  const hex = settings.color.slice(1);
+  const rgba = [0, 2, 4].map(i => Math.round(parseInt(hex.substr(i, 2), 16) / 255 * 1000) / 1000).concat(INKS[settings.pen].opacity);
+  const r = n => Math.round(n * 100) / 100;
+  const data = {
+    format: "handschrift-studio/1", title: "Handschrift", page: PAGE,
+    paper: settings.paper,
+    pages: lastLayout.pages.map(pg => ({
+      // ein Eintrag pro Buchstabe, damit jeder Buchstabe in GoodNotes einzeln greifbar ist
+      glyphs: pg.glyphs.filter(g => !g.missing).map(g => ({
+        char: g.char,
+        strokes: g.strokes.map(s => ({ points: s.map(p => [r(p[0]), r(p[1])]), color: rgba, width: settings.width })),
+      })),
+    })),
+  };
+  download("handschrift.json", JSON.stringify(data), "application/json");
+};
+
+// ---------- Start ----------
+resizePad();
+selectChar(ALL_CHARS.includes(curChar) ? curChar : "a");
+</script>
+</body>
+</html>
