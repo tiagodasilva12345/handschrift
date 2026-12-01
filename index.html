@@ -38,6 +38,11 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 .variants { display: flex; gap: 8px; margin-top: 12px; min-height: 64px; flex-wrap: wrap; }
 .variant { width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: #fff; position: relative; }
 .variant svg { width: 100%; height: 100%; }
+.variant { cursor: pointer; }
+.variant.editing { outline: 3px solid var(--accent); outline-offset: 1px; }
+.edit-note { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #eef2ff; border: 1px solid #c9d3fb; color: #2b3a8f; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; }
+.chars button.add-char { color: var(--accent); font: 300 26px -apple-system, sans-serif; border-style: dashed; }
+header .back { font: 600 15px -apple-system, sans-serif; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
 .variant button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 12px; line-height: 1; cursor: pointer; padding: 0; }
 .mix { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
 .mix svg { width: 100%; aspect-ratio: 1; }
@@ -53,13 +58,19 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 @media (max-width: 900px) { .font-layout { grid-template-columns: 1fr; } main { padding: 16px; } }
 
 /* ---------- 2: Schreiben (dunkel, Vollbild) ---------- */
-body.writing { background: #050b16; overflow: hidden; }
-body.writing header, body.writing main { display: none; }
+/* Bildschirme: Bibliothek, Editor, Einstellungen (dunkel) und Handschrift anlegen (hell) */
+body:not([data-screen="font"]) header, body:not([data-screen="font"]) main { display: none; }
+body:not([data-screen="font"]) { background: #040a14; overflow: hidden; }
+.dark-screen { display: none; position: fixed; inset: 0; color: #fff; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(120% 80% at 50% 45%, #0d3566 0%, #08203f 38%, #040a14 100%);
+  padding: max(14px, env(safe-area-inset-top)) 28px max(24px, env(safe-area-inset-bottom)); }
+body[data-screen="library"] #library, body[data-screen="settings"] #settings { display: block; }
+#settings { background: #000; }
 #write { display: none; position: fixed; inset: 0; color: #fff; overflow: hidden;
   background: radial-gradient(120% 80% at 50% 45%, #0d3566 0%, #08203f 38%, #040a14 100%);
   padding: max(14px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom));
   flex-direction: column; align-items: center; gap: 14px; }
-body.writing #write { display: flex; }
+body[data-screen="editor"] #write { display: flex; }
 .glass { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .w-top { width: 100%; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 12px; }
 .circle { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer; padding: 0; }
@@ -73,16 +84,69 @@ body.writing #write { display: flex; }
 .w-mode .icon-btn { padding: 8px 12px; display: grid; place-items: center; }
 .w-mode .icon-btn.on { color: #4ea1ff; }
 .w-mode svg { width: 22px; height: 22px; }
-.w-stage { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; }
-.w-paper { flex: 1; min-height: 0; border-radius: 14px; overflow: auto; -webkit-overflow-scrolling: touch; background: #2b2b2e; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
-.w-paper textarea { width: 100%; height: 100%; min-height: 100%; display: block; resize: none; border: 0; outline: none; background: transparent; color: #f2f2f4; font: 18px/1.6 -apple-system, sans-serif; padding: 22px 24px; }
-.w-pages { display: flex; flex-direction: column; gap: 10px; padding: 0; }
-.w-pages svg { display: block; width: 100%; height: auto; }
-.w-empty { padding: 50px 28px; text-align: center; color: rgba(255,255,255,.7); line-height: 1.5; }
+/* Bühne: jede Seite passt ganz auf den Bildschirm, weitere Seiten per Runterscrollen */
+.w-stage { flex: 1; min-height: 0; width: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: y proximity; scrollbar-width: none; }
+.w-stage::-webkit-scrollbar { display: none; }
+.w-card { width: var(--pw, 600px); aspect-ratio: var(--pr, 0.707); margin: 0 auto 22px; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.45); scroll-snap-align: start; position: relative; }
+.w-card svg { display: block; width: 100%; height: 100%; }
+.w-card.text-card { background: #d3d8df; }
+.w-card textarea::placeholder { color: #8d929b; }
+.w-card textarea { width: 100%; height: 100%; display: block; resize: none; border: 0; outline: none; background: transparent; color: #1d1f24; font: 17px/1.6 -apple-system, sans-serif; padding: 20px 22px; }
+.w-num { position: absolute; right: 12px; bottom: 10px; font: 600 12px -apple-system, sans-serif; color: rgba(128,128,128,.8); }
+.w-empty { padding: 50px 28px; text-align: center; color: rgba(255,255,255,.7); line-height: 1.5; width: var(--pw, 600px); margin: 0 auto; }
 .w-empty b { color: #fff; }
-.w-info { min-height: 18px; font-size: 13px; color: #ffb4a8; text-align: center; max-width: 760px; }
+.w-info { min-height: 18px; font-size: 13px; color: rgba(255,255,255,.6); text-align: center; max-width: 760px; margin: -6px 0 -4px; }
+.w-info .warn { color: #ffb4a8; }
+/* Stil-Karten zum Antippen */
+.styles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.styles button { text-align: left; border: 2px solid transparent; background: rgba(0,0,0,.35); color: #fff; border-radius: 14px; padding: 11px 12px; cursor: pointer; font: 600 15px -apple-system, sans-serif; }
+.styles button small { display: block; font-weight: 400; font-size: 12.5px; color: rgba(255,255,255,.6); margin-top: 2px; }
+.styles button.on { border-color: #4ea1ff; background: rgba(78,161,255,.14); }
 .generate { width: min(480px, 100%); height: 60px; border-radius: 999px; color: #4ea1ff; font: 600 22px -apple-system, sans-serif; cursor: pointer; flex: none; }
 .generate:active { transform: scale(.98); }
+.generate:disabled { color: rgba(255,255,255,.28); cursor: default; transform: none; }
+.w-top { grid-template-columns: auto 1fr auto !important; }
+.pill-group { display: flex; border-radius: 999px; padding: 3px; gap: 2px; }
+.pill-group button { width: 46px; height: 40px; border: 0; background: none; color: #fff; border-radius: 999px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pill-group svg { width: 24px; height: 24px; }
+/* Bibliothek */
+.lib-wrap { max-width: 1400px; margin: 0 auto; }
+.lib-top { display: flex; justify-content: flex-end; }
+.lib-title { font: 800 44px/1.1 -apple-system, sans-serif; margin: 4px 4px 18px; letter-spacing: -.02em; }
+.fonts-row { display: flex; gap: 14px; padding: 4px 4px 24px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.font-chip { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; color: #fff; cursor: pointer; padding: 0; font: 500 13px -apple-system, sans-serif; }
+.font-chip .av { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.font-chip .av svg { width: 72%; height: 72%; }
+.font-chip span { color: rgba(255,255,255,.75); }
+.lib-sub { display: flex; align-items: center; gap: 14px; margin: 20px 4px 0; font: 700 24px -apple-system, sans-serif; }
+.lib-sub:empty { display: none; }
+.lib-sub .circle { width: 40px; height: 40px; }
+.link-btn { border: 0; background: none; color: #4ea1ff; font: 500 15px -apple-system, sans-serif; cursor: pointer; padding: 6px; }
+.link-btn.danger { color: #ff7b72; }
+.lib-sub #folder-rename { margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 34px 30px; padding: 28px 4px 40px; }
+.doc { background: none; border: 0; color: #fff; cursor: pointer; text-align: center; padding: 0; font: inherit; min-width: 0; }
+.doc .th { aspect-ratio: 0.707; border-radius: 10px; overflow: hidden; background: #2b2b2e; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: grid; place-items: center; }
+.doc .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.doc .th.blank { background: #fff; color: #c5c8ce; }
+.doc .th.new { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #4ea1ff; font-size: 60px; font-weight: 300; }
+.doc .th.folder { background: rgba(78,161,255,.1); border: 1px solid rgba(78,161,255,.25); color: #4ea1ff; }
+.doc .th svg { width: 36%; height: auto; }
+.doc b { display: block; margin-top: 12px; font: 600 18px -apple-system, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc small { display: block; margin-top: 3px; color: rgba(255,255,255,.55); font-size: 13.5px; min-height: 1em; }
+.doc.new-doc b { color: #4ea1ff; }
+/* Einstellungen */
+.set-wrap { max-width: 900px; margin: 0 auto; }
+.set-h { margin: 26px 8px 8px; color: rgba(255,255,255,.55); font: 600 16px -apple-system, sans-serif; }
+.set-list { border-radius: 18px; background: #1c1c1f; overflow: hidden; }
+.set-list button { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; background: none; color: #fff; font: 500 17px -apple-system, sans-serif; padding: 16px 18px; text-align: left; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.07); }
+.set-list button:last-child { border-bottom: 0; }
+.set-list button:disabled { cursor: default; color: rgba(255,255,255,.6); }
+.set-list svg { width: 24px; height: 24px; color: #4ea1ff; flex: none; }
+.set-list .chev { margin-left: auto; color: rgba(255,255,255,.35); font-size: 22px; }
+.set-note { color: rgba(255,255,255,.5); font-size: 13.5px; margin: 8px 8px; line-height: 1.45; }
+.menu button.danger { color: #ff7b72; }
+.menu button.current { color: #4ea1ff; }
 
 /* Menüs */
 .menu { position: fixed; z-index: 30; border-radius: 22px; padding: 8px; min-width: 230px; background: rgba(38,40,48,.92); display: none; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
@@ -122,11 +186,8 @@ body.writing #write { display: flex; }
 </head>
 <body>
 <header>
-  <h1>✍️ Handschrift Studio</h1>
-  <nav>
-    <button data-view="font" class="active">1 · Handschrift anlegen</button>
-    <button data-view="write">2 · Schreiben</button>
-  </nav>
+  <button class="back" id="font-back">‹ Bibliothek</button>
+  <h1>Meine Handschrift</h1>
 </header>
 
 <main>
@@ -141,6 +202,7 @@ body.writing #write { display: flex; }
           </div>
           <div class="muted" style="text-align:right">Variante <b id="var-count">1</b> von max. 8<br>3–5 Varianten pro Zeichen = natürlich</div>
         </div>
+        <div class="edit-note" id="edit-note"><span>Du bearbeitest diese Variante. Ergänze sie, nimm Striche zurück oder leere sie und schreib sie neu.</span><button class="btn" id="edit-cancel">Abbrechen</button></div>
         <canvas id="pad"></canvas>
         <div class="row" style="margin-top:12px">
           <button class="btn primary" id="save-next" title="Enter">Speichern &amp; weiter ↵</button>
@@ -149,7 +211,7 @@ body.writing #write { display: flex; }
           <button class="btn" id="clear">Leeren</button>
         </div>
         <p class="muted">Schreib auf der mittleren Linie (Grundlinie). Kleinbuchstaben bis zur gestrichelten Linie, Großbuchstaben bis zur oberen Linie. Am besten mit Apple Pencil auf dem iPad.</p>
-        <h2 style="margin-top:14px">Gespeicherte Varianten</h2>
+        <h2 style="margin-top:14px">Gespeicherte Varianten <span class="muted" style="font-weight:400">· antippen zum Bearbeiten, × zum Löschen</span></h2>
         <div class="variants" id="variants"></div>
         <h2 style="margin-top:16px">So mischt die App deine Varianten</h2>
         <div class="mix" id="mix"></div>
@@ -178,18 +240,19 @@ body.writing #write { display: flex; }
   <div class="w-top">
     <button class="circle glass" id="w-back" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title-pill glass"><input id="w-title" placeholder="Titel" maxlength="80"></div>
-    <button class="circle glass" id="w-share" aria-label="Exportieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg></button>
+    <div class="pill-group glass">
+      <button id="w-share" aria-label="Exportieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg></button>
+      <button id="w-more" aria-label="Mehr"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    </div>
   </div>
   <div class="w-mode glass">
     <button data-mode="text">Text</button>
     <button data-mode="hand">Handschrift</button>
     <button class="icon-btn" id="w-settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
   </div>
-  <div class="w-stage">
-    <div class="w-paper" id="w-paper">
-      <textarea id="w-text" placeholder="Füge hier deinen Text ein …"></textarea>
-      <div class="w-pages" id="w-pages"></div>
-    </div>
+  <div class="w-stage" id="w-stage">
+    <div class="w-card text-card" id="w-textcard"><textarea id="w-text" placeholder="Füge hier deinen Text ein …"></textarea></div>
+    <div id="w-pages"></div>
   </div>
   <div class="w-info" id="w-info"></div>
   <button class="generate glass" id="w-generate">Generieren</button>
@@ -202,22 +265,69 @@ body.writing #write { display: flex; }
   <button data-export="goodnotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 15l7-7M14 8h1v1"/></svg>Goodnotes</button>
 </div>
 
+<div class="menu glass" id="more-menu">
+  <button data-act="duplicate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Duplizieren</button>
+  <button data-act="move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>In Ordner verschieben</button>
+  <button data-act="delete" class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Löschen</button>
+</div>
+<div class="menu glass" id="folder-menu"></div>
+
+<div id="library" class="dark-screen">
+  <div class="lib-wrap">
+    <div class="lib-top">
+      <div class="pill-group glass">
+        <button id="lib-folder" aria-label="Neuer Ordner"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2h7A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M15 13h4M17 11v4" stroke="#0d2a4f" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="lib-settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+      </div>
+    </div>
+    <div class="lib-title">Handschrift</div>
+    <div class="fonts-row" id="fonts-row"></div>
+    <div class="lib-sub" id="lib-sub"></div>
+    <div class="grid" id="doc-grid"></div>
+  </div>
+</div>
+
+<div id="settings" class="dark-screen">
+  <div class="set-wrap">
+    <div class="lib-top"><button class="circle glass" id="set-close" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="lib-title">Einstellungen</div>
+    <div class="set-h">Dokumente</div>
+    <div class="set-list"><button id="set-defaults"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Dokument-Einstellungen<span class="chev">›</span></button></div>
+    <div class="set-note">Gilt für jedes neue Dokument (Größe, Stil, Papier …). Jedes Dokument kannst du danach trotzdem einzeln anpassen.</div>
+    <div class="set-h">Sichern</div>
+    <div class="set-list">
+      <button id="set-backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Backup erstellen (Handschrift, Dokumente, Ordner)</button>
+      <button id="set-restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 10.5L12 15l4.5-4.5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Backup laden</button>
+    </div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    <div class="set-note">Alles wird nur auf diesem iPad gespeichert. Mach ab und zu ein Backup und wähle dann „In Dateien sichern“.</div>
+    <div class="set-h">App</div>
+    <div class="set-list"><button disabled>Handschrift Studio · Version 3 · alles kostenlos</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="sheet">
-  <h4>Schriftgröße</h4>
+  <h4>Wie soll es aussehen?</h4>
+  <div class="styles" id="styles"></div>
+  <h4>Größe</h4>
   <div class="seg" data-seg="sizePreset"></div>
+  <h4>Dicke</h4>
+  <div class="seg" data-seg="weight"></div>
+  <h4>Schräg</h4>
+  <div class="seg" data-seg="lean"></div>
+  <h4>Abstand</h4>
+  <div class="seg" data-seg="spacing"></div>
   <h4>Farbe</h4>
   <div class="dots" id="ink-dots"></div>
-  <h4>Stil</h4>
-  <div class="seg" data-seg="style"></div>
   <h4>Stift</h4>
   <div class="seg" data-seg="pen"></div>
-  <h4>Vorlage</h4>
-  <div class="seg" data-seg="format"></div>
+  <h4>Seite</h4>
+  <div class="seg" data-seg="landscape"></div>
   <h4>Hintergrund</h4>
   <div class="seg wrap" data-seg="paper"></div>
   <h4>Papierfarbe</h4>
   <div class="dots" id="paper-dots"></div>
-  <button class="adv-toggle" id="adv-toggle">Erweiterte Einstellungen ▾</button>
+  <button class="adv-toggle" id="adv-toggle">Feinschliff ▾</button>
   <div class="adv" id="adv"></div>
 </div>
 <div class="toast" id="toast"></div>
@@ -230,18 +340,23 @@ const CHARSETS = [
   ["Großbuchstaben", "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"],
   ["Ziffern", "0123456789"],
   ["Satzzeichen", ".,:;!?-–\"„“'()/&+=@€%*#"],
+  ["Französisch", "àâæçéèêëîïôœùûÿÀÂÆÇÉÈÊËÎÏÔŒÙÛŸ«»’"],
+  ["Spanisch, Portugiesisch, Italienisch", "áíóúñãõìòÁÍÓÚÑÃÕÌÒ¡¿"],
+  ["Sonderzeichen", "[]{}<>°§$£^~_|\\²³×÷±→•…"],
 ];
-const ALL_CHARS = CHARSETS.map(c => c[1]).join("");
 const MAX_VARIANTS = 8;
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-// Deine Handschrift: { glyphs: { "a": [ {strokes: [[[x,y],...],...], w}, ... ] } }
+// Deine Handschrift: { glyphs: { "a": [ {strokes: [[[x,y],...],...], w}, ... ] }, custom: ["😀", …] }
 // Einheiten: Großbuchstabenhöhe = 1, Grundlinie bei y = 0, nach oben negativ.
 let font = store.get("hs-font", { glyphs: {} });
-const saveFont = () => store.set("hs-font", font);
+if (!font.custom) font.custom = [];
+function saveFont() { if (!store.set("hs-font", font)) toast("Der Speicher ist voll – bitte unter Einstellungen ein Backup machen.", 5000); }
+const allChars = () => [...CHARSETS.flatMap(c => Array.from(c[1])), ...font.custom];
+const hasGlyphs = () => Object.keys(font.glyphs).length > 0;
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
 function mulberry32(a) {
@@ -328,16 +443,18 @@ function shareFiles(files) {
   } catch {}
   files.forEach(f => download(f.name, f));
 }
+const show = screen => { document.body.dataset.screen = screen; };
 
 // ======================= 1: Handschrift anlegen =======================
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => b.dataset.view === "write" ? openWrite() : null);
-
 const pad = document.getElementById("pad");
 const ctx = pad.getContext("2d");
 const G = { size: 320, cap: 80, x: 150, base: 220, desc: 280 }; // Hilfslinien in Pad-Koordinaten
 const UNIT = G.base - G.cap;
 let curChar = store.get("hs-cur", "a");
-let strokes = [], active = null, penSeen = false;
+let strokes = [], active = null, penSeen = false, editIndex = null;
+
+function openFont() { closeAll(); show("font"); resizePad(); selectChar(allChars().includes(curChar) ? curChar : "a"); }
+document.getElementById("font-back").onclick = () => showLibrary();
 
 function resizePad() {
   const r = pad.getBoundingClientRect(); if (!r.width) return;
@@ -393,30 +510,55 @@ function normalize(rawStrokes) {
     w: r((maxX - minX) / UNIT),
   };
 }
+// Gespeicherte Variante zurück auf die Zeichenfläche holen (mittig), um sie zu bearbeiten
+function denormalize(g) {
+  const ox = (G.size - g.w * UNIT) / 2;
+  return g.strokes.map(s => s.map(([x, y]) => [ox + x * UNIT, G.base + y * UNIT]));
+}
 function saveGlyph(advance) {
-  if (strokes.length) {
-    const list = font.glyphs[curChar] || (font.glyphs[curChar] = []);
+  const list = font.glyphs[curChar] || [];
+  if (editIndex !== null) {
+    // Bearbeitete Variante ersetzen (leer = löschen)
+    if (strokes.length) list[editIndex] = normalize(strokes); else list.splice(editIndex, 1);
+    if (list.length) font.glyphs[curChar] = list; else delete font.glyphs[curChar];
+    saveFont(); editIndex = null; strokes = [];
+    if (!advance) { selectChar(curChar); return; }
+  } else if (strokes.length) {
     if (list.length >= MAX_VARIANTS) list.shift();
     list.push(normalize(strokes));
+    font.glyphs[curChar] = list;
     saveFont();
   }
   strokes = [];
   if (advance) {
-    const i = ALL_CHARS.indexOf(curChar);
-    let next = ALL_CHARS[(i + 1) % ALL_CHARS.length];
-    for (let k = 1; k <= ALL_CHARS.length; k++) {
-      const c = ALL_CHARS[(i + k) % ALL_CHARS.length];
+    const chars = allChars(), i = chars.indexOf(curChar);
+    let next = chars[(i + 1) % chars.length];
+    for (let k = 1; k <= chars.length; k++) {
+      const c = chars[(i + k) % chars.length];
       if (!(font.glyphs[c] || []).length) { next = c; break; }
     }
     selectChar(next);
   } else selectChar(curChar);
 }
 function selectChar(c) {
-  curChar = c; strokes = []; store.set("hs-cur", c);
+  curChar = c; strokes = []; editIndex = null; store.set("hs-cur", c);
   document.getElementById("cur-char").textContent = c;
-  document.getElementById("var-count").textContent = Math.min((font.glyphs[c] || []).length + 1, MAX_VARIANTS);
+  updateEditNote();
   drawPad(); renderVariants(); renderCharsets();
 }
+function updateEditNote() {
+  const n = (font.glyphs[curChar] || []).length;
+  document.getElementById("var-count").textContent = editIndex !== null ? editIndex + 1 : Math.min(n + 1, MAX_VARIANTS);
+  document.getElementById("edit-note").style.display = editIndex !== null ? "flex" : "none";
+  document.getElementById("save-next").textContent = editIndex !== null ? "Änderung speichern ↵" : "Speichern & weiter ↵";
+  document.getElementById("save-again").style.display = editIndex !== null ? "none" : "";
+}
+function editVariant(i) {
+  const g = (font.glyphs[curChar] || [])[i]; if (!g) return;
+  editIndex = i; strokes = denormalize(g);
+  updateEditNote(); drawPad(); renderVariants();
+}
+document.getElementById("edit-cancel").onclick = () => { editIndex = null; strokes = []; updateEditNote(); drawPad(); renderVariants(); };
 function glyphSVG(g) {
   const p = 0.15;
   const vb = `${-p} -1.2 ${Math.max(g.w, 0.3) + p * 2} 1.7`;
@@ -427,9 +569,15 @@ function renderVariants() {
   const list = font.glyphs[curChar] || [];
   el.innerHTML = list.length ? "" : `<span class="muted">Noch keine – schreib das Zeichen oben.</span>`;
   list.forEach((g, i) => {
-    const d = document.createElement("div"); d.className = "variant"; d.innerHTML = glyphSVG(g);
+    const d = document.createElement("div"); d.className = "variant" + (editIndex === i ? " editing" : ""); d.innerHTML = glyphSVG(g);
+    d.title = "Antippen zum Bearbeiten";
+    d.onclick = () => editVariant(i);
     const x = document.createElement("button"); x.textContent = "×"; x.title = "Variante löschen";
-    x.onclick = () => { list.splice(i, 1); if (!list.length) delete font.glyphs[curChar]; saveFont(); selectChar(curChar); };
+    x.onclick = ev => {
+      ev.stopPropagation();
+      list.splice(i, 1); if (!list.length) delete font.glyphs[curChar];
+      saveFont(); selectChar(curChar);
+    };
     d.appendChild(x); el.appendChild(d);
   });
   renderMix(list);
@@ -448,109 +596,184 @@ function renderMix(list) {
     ? `Tipp: Deine Varianten haben unterschiedlich viele Striche (${counts.join(", ")}). Gemischt werden nur Varianten mit gleicher Strichanzahl – schreib das Zeichen am besten immer in gleich vielen Zügen.`
     : "Jedes Zeichen im Text ist eine neue, zufällige Mischung deiner Varianten.";
 }
+function charButton(c, grid, removable) {
+  const n = (font.glyphs[c] || []).length;
+  const b = document.createElement("button");
+  b.className = (n ? "has " : "") + (c === curChar ? "sel" : "");
+  b.textContent = c;
+  if (n) { const s = document.createElement("small"); s.textContent = n; b.appendChild(s); }
+  b.onclick = () => selectChar(c);
+  if (removable) b.oncontextmenu = ev => {
+    ev.preventDefault();
+    if (confirm(`Zeichen „${c}“ aus deinen eigenen Zeichen entfernen?`)) {
+      font.custom = font.custom.filter(x => x !== c); delete font.glyphs[c]; saveFont();
+      selectChar(curChar === c ? "a" : curChar);
+    }
+  };
+  grid.appendChild(b);
+  return n ? 1 : 0;
+}
 function renderCharsets() {
   const el = document.getElementById("charsets"); el.innerHTML = "";
   let done = 0;
   for (const [name, chars] of CHARSETS) {
     const h = document.createElement("h3"); h.textContent = name; el.appendChild(h);
     const grid = document.createElement("div"); grid.className = "chars";
-    for (const c of chars) {
-      const n = (font.glyphs[c] || []).length; if (n) done++;
-      const b = document.createElement("button");
-      b.className = (n ? "has " : "") + (c === curChar ? "sel" : "");
-      b.textContent = c;
-      if (n) { const s = document.createElement("small"); s.textContent = n; b.appendChild(s); }
-      b.onclick = () => selectChar(c);
-      grid.appendChild(b);
-    }
+    for (const c of Array.from(chars)) done += charButton(c, grid);
     el.appendChild(grid);
   }
-  document.getElementById("progress").style.width = (done / ALL_CHARS.length * 100) + "%";
-  document.getElementById("progress-text").textContent = `${done} von ${ALL_CHARS.length} Zeichen angelegt · automatisch auf diesem Gerät gespeichert`;
+  const h = document.createElement("h3"); h.textContent = "Eigene Zeichen (z. B. Emojis)"; el.appendChild(h);
+  const grid = document.createElement("div"); grid.className = "chars";
+  for (const c of font.custom) done += charButton(c, grid, true);
+  const add = document.createElement("button"); add.className = "add-char"; add.textContent = "+"; add.title = "Eigenes Zeichen hinzufügen";
+  add.onclick = () => {
+    const input = prompt("Welches Zeichen möchtest du hinzufügen? (z. B. ♥ oder 😀 – mehrere geht auch)");
+    if (!input) return;
+    const known = new Set(allChars());
+    const fresh = Array.from(input.replace(/\s/g, "")).filter(c => !known.has(c) && (known.add(c), true));
+    if (!fresh.length) { toast("Diese Zeichen gibt es schon."); return; }
+    font.custom.push(...fresh); saveFont(); selectChar(fresh[0]);
+  };
+  grid.appendChild(add); el.appendChild(grid);
+  const total = allChars().length;
+  document.getElementById("progress").style.width = (done / total * 100) + "%";
+  document.getElementById("progress-text").textContent = `${done} von ${total} Zeichen angelegt · automatisch auf diesem Gerät gespeichert`;
 }
 document.getElementById("save-next").onclick = () => saveGlyph(true);
 document.getElementById("save-again").onclick = () => saveGlyph(false);
 document.getElementById("undo").onclick = () => { strokes.pop(); drawPad(); };
 document.getElementById("clear").onclick = () => { strokes = []; drawPad(); };
 document.addEventListener("keydown", e => {
-  if (document.body.classList.contains("writing")) return;
+  if (document.body.dataset.screen !== "font" || e.target.tagName === "INPUT") return;
   if (e.key === "Enter") { e.preventDefault(); saveGlyph(!e.shiftKey); }
   if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); strokes.pop(); drawPad(); }
 });
 document.getElementById("font-export").onclick = () => {
-  const f = new File([JSON.stringify(font)], "meine-handschrift.json", { type: "application/json" });
-  shareFiles([f]);
+  shareFiles([new File([JSON.stringify(font)], "meine-handschrift.json", { type: "application/json" })]);
 };
 document.getElementById("font-import").onclick = () => document.getElementById("font-file").click();
 document.getElementById("font-file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    if (!data.glyphs) throw new Error();
-    if (Object.keys(font.glyphs).length && !confirm("Deine aktuelle Handschrift wird durch die Datei ersetzt. Fortfahren?")) return;
-    font = data; saveFont(); selectChar(curChar);
+    const glyphs = data.glyphs || (data.font && data.font.glyphs);
+    if (!glyphs) throw new Error();
+    if (hasGlyphs() && !confirm("Deine aktuelle Handschrift wird durch die Datei ersetzt. Fortfahren?")) return;
+    font = { glyphs, custom: data.custom || (data.font && data.font.custom) || [] }; saveFont(); selectChar(curChar);
   } catch { alert("Diese Datei ist keine gültige Handschrift."); }
   e.target.value = "";
 };
-window.addEventListener("resize", resizePad);
+window.addEventListener("resize", () => { if (document.body.dataset.screen === "font") resizePad(); });
+
+// Kleines Bild deiner Handschrift (Buchstabe A) für den Kreis in der Bibliothek
+function fontAvatar() {
+  const g = (font.glyphs.A || font.glyphs.a || Object.values(font.glyphs)[0] || [])[0];
+  if (!g) return `<span style="font:600 44px Georgia,serif;color:#1d1f24">A</span>`;
+  const p = 0.25, vb = `${-p} -1.25 ${Math.max(g.w, 0.4) + p * 2} 1.6`;
+  return `<svg viewBox="${vb}"><g fill="none" stroke="#111" stroke-width="0.075" stroke-linecap="round" stroke-linejoin="round">${g.strokes.map(s => `<path d="${pathD(s)}"/>`).join("")}</g></svg>`;
+}
 
 // ======================= 2: Schreiben =======================
-const SIZE_PRESETS = { XS: 11, S: 14, M: 17, L: 21, XL: 26 };
-const STYLES = { neat: 18, natural: 55, messy: 115 };
-const PENS = { ballpoint: { opacity: 0.94, width: 1.6 }, fineliner: { opacity: 1, width: 1.9 }, gel: { opacity: 0.97, width: 2.3 }, pencil: { opacity: 0.75, width: 1.4 } };
-const INK_COLORS = ["#1d1f24", "#1c3a94", "#0b5cd6", "#b3261e", "#1f6b3a", "#6b2fa3", "#ffffff", "#9aa0a8"];
-const PAPER_COLORS = ["#ffffff", "#fbf6e9", "#fdf8c8", "#2b2b2e", "#111114", "#0f2240"];
-const FORMATS = { standard: [834.24, 1078.82], a4: [1091.34, 1543.47] };
+// Alle Maße in Seiteneinheiten einer A4-Seite, so wie GoodNotes sie verwendet (1091 × 1543)
+const A4 = [1091.34, 1543.47];
+const SIZE_PRESETS = { XS: 24, S: 29, M: 34, L: 40, XL: 47 };
+// Stil = wie stark jeder Buchstabe von deiner Vorlage abweicht (Größe, Lage, Form)
+const STYLES = {
+  neat: { label: "Ordentlich", hint: "wie Schönschrift", amount: 0.22 },
+  natural: { label: "Natürlich", hint: "wie normal geschrieben", amount: 0.55 },
+  messy: { label: "Unordentlich", hint: "etwas krakelig", amount: 0.95 },
+  quick: { label: "Schnell", hint: "schnell hingeschrieben", amount: 1.3 },
+};
+const WEIGHTS = { thin: 0.05, normal: 0.068, bold: 0.092 };   // Strichdicke im Verhältnis zur Größe
+const LEANS = { straight: 0, light: 6, strong: 14 };           // Grad
+const SPACINGS = { tight: 3, normal: 9, wide: 17 };            // % der Größe
+const PENS = { ballpoint: { opacity: 0.94 }, fineliner: { opacity: 1 }, gel: { opacity: 0.97 }, pencil: { opacity: 0.75 } };
+const INK_COLORS = ["#ffffff", "#1d1f24", "#1c3a94", "#0b5cd6", "#b3261e", "#1f6b3a", "#6b2fa3", "#9aa0a8"];
+const PAPER_COLORS = ["#2b2b2e", "#111114", "#0f2240", "#ffffff", "#fbf6e9", "#fdf8c8"];
 
 const defaults = {
-  title: "", text: "", sizePreset: "M", size: 17, style: "natural", variation: 55,
-  pen: "ballpoint", color: "#1d1f24", width: 1.6, slant: 6,
-  format: "standard", landscape: false, paper: "wide", paperColor: "#ffffff",
-  lineHeight: 34, tracking: 8, wordSpace: 42, marginLeft: 64, marginRight: 52,
-  linesTop: 2, linesFirst: 0, linesBottom: 1, seed: 1,
+  title: "", text: "", style: "natural", sizePreset: "M", size: 34, weight: "normal", thickness: 0.068,
+  lean: "light", slant: 6, spacing: "normal", tracking: 9, wordSpace: 45, lineSpace: 100,
+  pen: "ballpoint", color: "#ffffff", landscape: false, paper: "wide", paperColor: "#2b2b2e",
+  marginLeft: 36, marginRight: 30, linesTop: 1, linesFirst: 0, linesBottom: 1, seed: 1,
 };
-let S = Object.assign({}, defaults, store.get("hs2-settings", {}));
-const saveS = () => store.set("hs2-settings", S);
+// Dokument-Einstellungen: Vorgaben für jedes neue Dokument
+let docDefaults = Object.assign({}, defaults, store.get("hs-defaults", {}));
+let S = docDefaults;   // Einstellungen des offenen Dokuments
+function saveS() {
+  if (editingDefaults) { store.set("hs-defaults", docDefaults); return; }
+  if (!currentDoc) return;
+  currentDoc.updated = Date.now();
+  clearTimeout(docSaveTimer); docSaveTimer = setTimeout(saveDocs, 300);
+}
 let mode = "text", layoutCache = null;
 
 const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
 const isDark = h => { const [r, g, b] = hexRgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45; };
-function pageSize() { const [w, h] = FORMATS[S.format]; return S.landscape ? [h, w] : [w, h]; }
+const pageSize = () => S.landscape ? [A4[1], A4[0]] : A4.slice();
+const lineH = () => S.size * (S.paper === "narrow" ? 1.18 : 1.4) * S.lineSpace / 100;
+const penW = () => S.size * S.thickness;
+const autoTitle = (s = S) => (s.text.split("\n").find(l => l.trim()) || "").replace(/[*#_]/g, "").trim().slice(0, 60);
+const docTitle = (s = S) => s.title.trim() || autoTitle(s) || "Neues Dokument";
 
-function openWrite() {
-  document.body.classList.add("writing");
-  $("w-title").value = S.title; $("w-text").value = S.text;
-  setMode(S.text.trim() && Object.keys(font.glyphs).length ? "hand" : "text");
-}
-$("w-back").onclick = () => { document.body.classList.remove("writing"); closeAll(); resizePad(); };
+$("w-back").onclick = () => leaveEditor();
 $("w-title").oninput = e => { S.title = e.target.value; saveS(); };
-$("w-text").oninput = e => { S.text = e.target.value; saveS(); };
+$("w-text").oninput = e => {
+  S.text = e.target.value; saveS();
+  $("w-title").placeholder = autoTitle() || "Neues Dokument"; $("w-generate").disabled = !S.text.trim();
+};
+
+// Seite so groß wie möglich, aber immer ganz sichtbar
+function fitCards() {
+  const st = $("w-stage"), [W, H] = pageSize();
+  const w = Math.max(200, Math.min(st.clientWidth - 4, (st.clientHeight - 2) * W / H, 980));
+  st.style.setProperty("--pw", w + "px"); st.style.setProperty("--pr", W / H);
+}
+window.addEventListener("resize", () => { if (document.body.classList.contains("writing")) fitCards(); });
 
 function setMode(m) {
   mode = m;
   document.querySelectorAll(".w-mode [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
-  $("w-text").style.display = m === "text" ? "block" : "none";
-  $("w-pages").style.display = m === "hand" ? "flex" : "none";
-  $("w-paper").style.background = m === "hand" ? "transparent" : "#2b2b2e";
-  $("w-paper").style.boxShadow = m === "hand" ? "none" : "";
+  $("w-textcard").style.display = m === "text" ? "block" : "none";
+  $("w-pages").style.display = m === "hand" ? "block" : "none";
+  $("w-generate").disabled = !S.text.trim();
+  fitCards();
   if (m === "hand") render(); else $("w-info").textContent = "";
+  $("w-stage").scrollTop = 0;
 }
 document.querySelectorAll(".w-mode [data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $("w-generate").onclick = () => {
   if (!S.text.trim()) { setMode("text"); $("w-text").focus(); toast("Füge zuerst deinen Text ein."); return; }
   S.seed = (Math.random() * 1e9) | 0; saveS(); setMode("hand");
-  $("w-paper").scrollTop = 0;
 };
+$("w-stage").addEventListener("scroll", updateInfo, { passive: true });
+function updateInfo() {
+  if (mode !== "hand" || !layoutCache) return;
+  const n = layoutCache.pages.length, st = $("w-stage");
+  const card = $("w-pages").querySelector(".w-card"), step = card ? card.offsetHeight + 22 : 1;
+  const i = Math.min(n, Math.round(st.scrollTop / step) + 1);
+  const m = [...layoutCache.missing].filter(c => c.trim());
+  $("w-info").innerHTML = (n > 1 ? `Seite ${i} von ${n} · nach unten wischen` : "1 Seite")
+    + (m.length ? ` · <span class="warn">noch nicht angelegt: ${esc(m.join(" "))}</span>` : "");
+}
 
 // ---------- Menüs ----------
-function closeAll() { ["backdrop", "share-menu", "sheet"].forEach(id => $(id).classList.remove("open")); $("w-settings").classList.remove("on"); }
-$("backdrop").onclick = closeAll;
-$("w-share").onclick = () => {
-  const r = $("w-share").getBoundingClientRect(), m = $("share-menu");
-  m.style.top = (r.bottom + 10) + "px"; m.style.right = (window.innerWidth - r.right) + "px";
+function closeAll() {
+  ["backdrop", "share-menu", "more-menu", "folder-menu", "sheet"].forEach(id => $(id).classList.remove("open"));
+  $("w-settings").classList.remove("on");
+  if (editingDefaults) { editingDefaults = false; S = savedS || docDefaults; buildSheet(); }
+}
+function openMenu(m, btn) {
+  const r = btn.getBoundingClientRect();
+  m.style.top = (r.bottom + 10) + "px"; m.style.right = Math.max(8, window.innerWidth - r.right) + "px";
   m.classList.add("open"); $("backdrop").classList.add("open");
-};
+}
+$("backdrop").onclick = closeAll;
+$("w-share").onclick = () => { closeAll(); openMenu($("share-menu"), $("w-share")); };
+$("w-more").onclick = () => { closeAll(); openMenu($("more-menu"), $("w-more")); };
+document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => docAction(b.dataset.act));
 $("w-settings").onclick = () => {
   const open = !$("sheet").classList.contains("open"); closeAll();
   if (open) {
@@ -564,58 +787,61 @@ document.querySelectorAll("[data-export]").forEach(b => b.onclick = () => { clos
 // ---------- Einstellungen ----------
 const SEGS = {
   sizePreset: [["XS", "XS"], ["S", "S"], ["M", "M"], ["L", "L"], ["XL", "XL"]],
-  style: [["neat", "Ordentlich"], ["natural", "Natürlich"], ["messy", "Unordentlich"]],
+  weight: [["thin", "Dünn"], ["normal", "Normal"], ["bold", "Dick"]],
+  lean: [["straight", "Gerade"], ["light", "Leicht schräg"], ["strong", "Schräg"]],
+  spacing: [["tight", "Eng"], ["normal", "Normal"], ["wide", "Weit"]],
   pen: [["ballpoint", "Kuli"], ["fineliner", "Fineliner"], ["gel", "Gelstift"], ["pencil", "Bleistift"]],
-  format: [["standard|0", "Hochformat"], ["a4|0", "A4"], ["standard|1", "Quer"], ["a4|1", "A4 quer"]],
+  landscape: [[false, "Hochformat"], [true, "Querformat"]],
   paper: [["blank", "Leer"], ["wide", "Liniert weit"], ["narrow", "Liniert eng"], ["squared", "Kariert"], ["dotted", "Gepunktet"], ["college", "Collegeblock"]],
 };
-const segValue = k => k === "format" ? `${S.format}|${S.landscape ? 1 : 0}` : S[k];
 function setSeg(k, v) {
-  if (k === "format") { const [f, l] = v.split("|"); S.format = f; S.landscape = l === "1"; }
-  else if (k === "sizePreset") { S.sizePreset = v; S.size = SIZE_PRESETS[v]; }
-  else if (k === "style") { S.style = v; S.variation = STYLES[v]; }
-  else if (k === "pen") { S.pen = v; S.width = PENS[v].width; }
-  else if (k === "paper") {
-    S.paper = v;
-    if (v === "narrow") S.lineHeight = 26;
-    else if ((v === "wide" || v === "college") && S.lineHeight < 30) S.lineHeight = 34;
-  }
-  else S[k] = v;
+  S[k] = v;
+  if (k === "sizePreset") S.size = SIZE_PRESETS[v];
+  if (k === "weight") S.thickness = WEIGHTS[v];
+  if (k === "lean") S.slant = LEANS[v];
+  if (k === "spacing") S.tracking = SPACINGS[v];
   saveS(); buildSheet(); changed();
 }
+// [Wert, Beschriftung, min, max, Schritt, Anzeige, zugehörige Auswahl]
 const SLIDERS = [
-  ["size", "Schriftgröße (fein)", 8, 40, 0.5, v => v],
-  ["width", "Schriftstärke", 0.6, 4, 0.1, v => v.toFixed(1)],
-  ["slant", "Neigung", -30, 40, 1, v => v + "°"],
-  ["variation", "Natürlichkeit", 0, 150, 1, v => v + "%"],
-  ["tracking", "Buchstabenabstand", -10, 40, 1, v => v],
-  ["wordSpace", "Wortabstand", 15, 120, 1, v => v],
-  ["lineHeight", "Zeilenabstand", 18, 70, 1, v => v],
-  ["marginLeft", "Textrand links", 0, 250, 2, v => v],
-  ["marginRight", "Textrand rechts", 0, 250, 2, v => v],
-  ["linesTop", "Leerzeilen oben", 0, 12, 1, v => v],
-  ["linesFirst", "Zusätzliche Leerzeilen 1. Seite", 0, 20, 1, v => v],
-  ["linesBottom", "Leerzeilen unten", 0, 12, 1, v => v],
+  ["size", "Größe", 16, 70, 1, v => v, "sizePreset"],
+  ["thickness", "Dicke", 0.03, 0.14, 0.002, v => Math.round(v / 0.068 * 100) + "%", "weight"],
+  ["slant", "Schräglage", -20, 30, 1, v => v + "°", "lean"],
+  ["tracking", "Abstand zwischen Buchstaben", -5, 35, 1, v => v, "spacing"],
+  ["wordSpace", "Abstand zwischen Wörtern", 15, 120, 1, v => v],
+  ["lineSpace", "Platz zwischen Zeilen", 70, 200, 5, v => v + "%"],
+  ["marginLeft", "Rand links", 0, 300, 2, v => v],
+  ["marginRight", "Rand rechts", 0, 300, 2, v => v],
+  ["linesTop", "Freie Zeilen oben", 0, 15, 1, v => v],
+  ["linesFirst", "Extra freie Zeilen auf Seite 1", 0, 25, 1, v => v],
+  ["linesBottom", "Freie Zeilen unten", 0, 15, 1, v => v],
 ];
 function buildSheet() {
+  const st = $("styles"); st.innerHTML = "";
+  for (const [k, s] of Object.entries(STYLES)) {
+    const b = document.createElement("button"); b.className = S.style === k ? "on" : "";
+    b.innerHTML = `${s.label}<small>${s.hint}</small>`;
+    b.onclick = () => { S.style = k; saveS(); buildSheet(); changed(); };
+    st.appendChild(b);
+  }
   for (const [k, opts] of Object.entries(SEGS)) {
     const el = document.querySelector(`[data-seg="${k}"]`); el.innerHTML = "";
     for (const [v, label] of opts) {
       const b = document.createElement("button"); b.textContent = label;
-      b.classList.toggle("on", segValue(k) === v);
+      b.classList.toggle("on", S[k] === v);
       b.onclick = () => setSeg(k, v); el.appendChild(b);
     }
   }
   dots("ink-dots", INK_COLORS, "color"); dots("paper-dots", PAPER_COLORS, "paperColor");
   const adv = $("adv"); if (adv.childElementCount) { syncSliders(); return; }
-  for (const [k, label, min, max, step, fmt] of SLIDERS) {
+  for (const [k, label, min, max, step, fmt, seg] of SLIDERS) {
     const row = document.createElement("label"); row.className = "sl";
     row.innerHTML = `<span>${label}</span><output></output><input type="range" min="${min}" max="${max}" step="${step}">`;
     const input = row.querySelector("input"), out = row.querySelector("output");
     input.value = S[k]; out.textContent = fmt(S[k]);
     input.oninput = () => {
       S[k] = +input.value; out.textContent = fmt(S[k]);
-      if (k === "size") { S.sizePreset = ""; document.querySelectorAll('[data-seg="sizePreset"] button').forEach(b => b.classList.remove("on")); }
+      if (seg) { S[seg] = ""; document.querySelectorAll(`[data-seg="${seg}"] button`).forEach(b => b.classList.remove("on")); }
       saveS(); changed();
     };
     row.dataset.key = k; adv.appendChild(row);
@@ -647,63 +873,71 @@ function pickColor(key, c, live) {
 }
 $("adv-toggle").onclick = () => {
   const open = $("adv").classList.toggle("open");
-  $("adv-toggle").textContent = open ? "Erweiterte Einstellungen ▴" : "Erweiterte Einstellungen ▾";
+  $("adv-toggle").textContent = open ? "Feinschliff ▴" : "Feinschliff ▾";
 };
 let renderTimer;
-function changed() { clearTimeout(renderTimer); renderTimer = setTimeout(() => { if (mode === "hand") render(); }, 50); }
+function changed() { if (editingDefaults) return; clearTimeout(renderTimer); renderTimer = setTimeout(() => { fitCards(); if (mode === "hand") render(); }, 50); }
 
 // ---------- Text → Seiten ----------
-const FALLBACK = { "„": "\"", "“": "\"", "–": "-", "”": "\"", "‘": "'", "’": "'" };
+const FALLBACK = { "„": "\"", "“": "\"", "”": "\"", "«": "\"", "»": "\"", "–": "-", "‘": "'", "’": "'" };
+// Fehlt ein Zeichen, wird ein ähnliches genommen: é → e, Ä → ä usw.
 function variantsFor(c) {
-  return font.glyphs[c] || font.glyphs[FALLBACK[c]] ||
-    (c !== c.toLowerCase() && font.glyphs[c.toLowerCase()]) || null;
+  const g = font.glyphs, base = c.normalize("NFD")[0];
+  return g[c] || g[FALLBACK[c]] || (c !== c.toLowerCase() && g[c.toLowerCase()]) ||
+    (base !== c && (g[base] || g[base.toLowerCase()])) || null;
 }
 function avgWidth(c) {
   const v = variantsFor(c); if (!v) return 0.5;
   return v.reduce((a, g) => a + g.w, 0) / v.length;
 }
-// Zeile k liegt bei y = LH * (k + 1); auf diesen Linien steht die Schrift.
+// Zeile k liegt bei y = Zeilenhöhe × (k + 1); auf diesen Linien steht die Schrift.
+// Passt eine Zeile nicht mehr auf die Seite, beginnt eine neue Seite (in GoodNotes: neue Seite).
 function layout() {
   const [W, H] = pageSize();
   const rnd = mulberry32(S.seed), R = () => rnd() - 0.5;
-  const size = S.size, LH = S.lineHeight, v = S.variation / 100;
+  const size = S.size, LH = lineH(), v = STYLES[S.style].amount;
   const slant = Math.tan(S.slant * Math.PI / 180);
   const track = S.tracking / 100 * size;
-  const left = S.marginLeft, right = Math.max(left + 40, W - S.marginRight);
-  const lastLine = Math.floor((H - LH * 0.4) / LH) - 1 - S.linesBottom;
+  const left = S.marginLeft, right = Math.max(left + 60, W - S.marginRight);
+  const lastLine = Math.max(0, Math.floor((H - LH * 0.4) / LH) - 1 - S.linesBottom);
   const pages = [], missing = new Set();
-  let page, x, line, lineSlope;
+  let page, x, line, lineSlope, wordDy = 0, wordScale = 1;
   const base = () => LH * (line + 1);
-  const newLineState = () => { x = left + R() * size * 0.25 * v; lineSlope = R() * 0.012 * v; };
-  const newPage = first => { page = { glyphs: [] }; pages.push(page); line = S.linesTop + (first ? S.linesFirst : 0); newLineState(); };
+  const newLineState = () => { x = left + R() * size * 0.2 * v; lineSlope = R() * 0.01 * v; };
+  const newPage = first => { page = { glyphs: [] }; pages.push(page); line = Math.min(lastLine, S.linesTop + (first ? S.linesFirst : 0)); newLineState(); };
   const newLine = () => { line++; if (line > lastLine) newPage(false); else newLineState(); };
   newPage(true);
-  if (line > lastLine) line = lastLine;
 
   const placeChar = c => {
     const vars = variantsFor(c);
     if (!vars) { missing.add(c); const w = 0.55 * size; page.glyphs.push({ missing: true, x, y: base() - size, w, h: size }); x += w + track; return; }
     const g = blendGlyph(vars, rnd);
-    const sx = size * (1 + R() * 0.14 * v), sy = sx * (1 + R() * 0.08 * v);
-    const k = slant + R() * 0.14 * v;
-    const dy = R() * size * 0.09 * v + (x - left) * lineSlope - size * 0.04;
-    const wob = size * 0.012 * v;
+    const sc = size * wordScale * (1 + R() * 0.12 * v);
+    const sx = sc * (1 + R() * 0.1 * v), sy = sc * (1 + R() * 0.1 * v);
+    const k = slant + R() * 0.16 * v;
+    const rot = R() * 0.07 * v, cr = Math.cos(rot), sr = Math.sin(rot);
+    const dy = wordDy + R() * size * 0.07 * v + (x - left) * lineSlope - size * 0.03;
+    // Weiche Verformung: jeder Buchstabe sieht etwas anders aus, auch wenn es nur eine Variante gibt
+    const wa = 0.045 * v, f1 = 2 + rnd() * 3, f2 = 2 + rnd() * 3, p1 = rnd() * 6.28, p2 = rnd() * 6.28;
+    const cx = g.w / 2, cy = -0.35;
     const out = g.strokes.map(s => {
-      const ph = rnd() * 6.28, ax = R() * wob, ay = R() * wob, fq = 2 + rnd() * 3;
-      return s.map(([gx, gy], i) => {
-        const t = i / Math.max(1, s.length - 1);
-        return [x + (gx - k * gy) * sx + ax + Math.sin(t * fq + ph) * wob,
-                base() + dy + gy * sy + ay + Math.cos(t * fq + ph) * wob];
+      // Striche eines Buchstabens verrutschen leicht gegeneinander (z. B. t-Strich, i-Punkt)
+      const ox = R() * 0.06 * v, oy = R() * 0.05 * v;
+      return s.map(([gx, gy]) => {
+        const px = gx + ox + wa * Math.sin(gy * f1 + p1), py = gy + oy + wa * Math.sin(gx * f2 + p2);
+        const rx = cx + (px - cx) * cr - (py - cy) * sr, ry = cy + (px - cx) * sr + (py - cy) * cr;
+        return [x + (rx - k * ry) * sx, base() + dy + ry * sy];
       });
     });
     page.glyphs.push({ char: c, strokes: out });
-    x += g.w * sx + track * (1 + R() * 0.8 * v) + size * 0.06;
+    x += g.w * sx + track * (1 + R() * 0.7 * v) + size * 0.06;
   };
 
   for (const para of S.text.replace(/\r/g, "").split("\n")) {
     for (const word of para.split(/[ \t]+/).filter(Boolean)) {
       const ww = [...word].reduce((a, c) => a + avgWidth(c) * size + track + size * 0.06, 0);
       if (x > left + 1 && x + ww > right) newLine();
+      wordDy = R() * size * 0.06 * v; wordScale = 1 + R() * 0.08 * v;   // ganze Wörter schwanken mit
       for (const c of word) {
         if (x + avgWidth(c) * size > right) newLine();
         placeChar(c);
@@ -718,18 +952,18 @@ function layout() {
 
 // Papier als einfache Formen – gleich für Vorschau, Bild, PDF und GoodNotes
 function paperPrims(W, H) {
-  const LH = S.lineHeight, p = S.paper, dark = isDark(S.paperColor);
-  const lc = dark ? "#5b616e" : "#b9c9df", prims = [];
+  const LH = lineH(), p = S.paper, dark = isDark(S.paperColor);
+  const lc = dark ? "#55595f" : "#b9c9df", prims = [];
   if (p === "wide" || p === "narrow" || p === "college") {
-    for (let y = LH; y < H - LH * 0.4; y += LH) prims.push({ t: "l", x1: 0, y1: y, x2: W, y2: y, w: 0.9, c: lc });
-    if (p === "college") prims.push({ t: "l", x1: S.marginLeft - 14, y1: 0, x2: S.marginLeft - 14, y2: H, w: 1, c: dark ? "#a0525a" : "#e59a9a" });
+    for (let y = LH; y < H - LH * 0.4; y += LH) prims.push({ t: "l", x1: 0, y1: y, x2: W, y2: y, w: 1, c: lc });
+    if (p === "college") prims.push({ t: "l", x1: Math.max(6, S.marginLeft - 12), y1: 0, x2: Math.max(6, S.marginLeft - 12), y2: H, w: 1.2, c: dark ? "#a0525a" : "#e59a9a" });
   } else if (p === "squared") {
     const g = LH / 2;
-    for (let y = g; y < H; y += g) prims.push({ t: "l", x1: 0, y1: y, x2: W, y2: y, w: 0.6, c: lc });
-    for (let x = g; x < W; x += g) prims.push({ t: "l", x1: x, y1: 0, x2: x, y2: H, w: 0.6, c: lc });
+    for (let y = g; y < H; y += g) prims.push({ t: "l", x1: 0, y1: y, x2: W, y2: y, w: 0.7, c: lc });
+    for (let x = g; x < W; x += g) prims.push({ t: "l", x1: x, y1: 0, x2: x, y2: H, w: 0.7, c: lc });
   } else if (p === "dotted") {
     const g = LH / 2;
-    for (let y = g; y < H; y += g) for (let x = g; x < W; x += g) prims.push({ t: "d", x, y, r: 1, c: dark ? "#6b717e" : "#aab4c2" });
+    for (let y = g; y < H; y += g) for (let x = g; x < W; x += g) prims.push({ t: "d", x, y, r: 1.3, c: dark ? "#6b717e" : "#aab4c2" });
   }
   return prims;
 }
@@ -740,36 +974,35 @@ function pageSVG(pg, W, H, preview) {
     ? `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${p.c}" stroke-width="${p.w}"/>`
     : `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${p.c}"/>`).join("");
   const ink = pg.glyphs.map(g => g.missing
-    ? (preview ? `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" fill="none" stroke="#e0806f" stroke-dasharray="3 3"/>` : "")
+    ? (preview ? `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" fill="none" stroke="#e0806f" stroke-dasharray="4 4"/>` : "")
     : g.strokes.map(s => `<path d="${pathD(s)}"/>`).join("")).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${S.paperColor}"/>${paper}<g fill="none" stroke="${S.color}" stroke-opacity="${inkOpacity()}" stroke-width="${S.width}" stroke-linecap="round" stroke-linejoin="round">${ink}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect width="${W}" height="${H}" fill="${S.paperColor}"/>${paper}<g fill="none" stroke="${S.color}" stroke-opacity="${inkOpacity()}" stroke-width="${penW()}" stroke-linecap="round" stroke-linejoin="round">${ink}</g></svg>`;
 }
 
 function render() {
   const el = $("w-pages");
   if (!Object.keys(font.glyphs).length) {
     el.innerHTML = `<div class="w-empty"><b>Noch keine Handschrift angelegt.</b><br>Tippe oben links auf den Pfeil und leg unter „Handschrift anlegen“ zuerst deine Buchstaben an.</div>`;
-    layoutCache = null; return;
+    layoutCache = null; $("w-info").textContent = ""; return;
   }
   if (!S.text.trim()) {
     el.innerHTML = `<div class="w-empty"><b>Noch kein Text.</b><br>Tippe oben auf „Text“ und füge deinen Text ein.</div>`;
-    layoutCache = null; return;
+    layoutCache = null; $("w-info").textContent = ""; return;
   }
   layoutCache = layout();
-  const { pages, W, H, missing } = layoutCache;
-  el.innerHTML = pages.map(pg => `<div style="border-radius:10px;overflow:hidden">${pageSVG(pg, W, H, true)}</div>`).join("");
-  const m = [...missing].filter(c => c.trim());
-  $("w-info").textContent = m.length ? `Noch nicht angelegt (gestrichelt, wird nicht exportiert): ${m.join(" ")}` : (pages.length > 1 ? `${pages.length} Seiten` : "");
+  const { pages, W, H } = layoutCache;
+  el.innerHTML = pages.map((pg, i) => `<div class="w-card">${pageSVG(pg, W, H, true)}${pages.length > 1 ? `<div class="w-num">${i + 1}</div>` : ""}</div>`).join("");
+  updateInfo();
 }
 
 // ======================= Export =======================
-function fileBase() { return (S.title.trim() || "Handschrift").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80); }
+function fileBase() { return docTitle().replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80); }
 function exportAs(kind) {
   if (!layoutCache) { render(); if (!layoutCache) { toast("Erst Text eingeben und Generieren drücken."); return; } }
   const { pages, W, H } = layoutCache;
   try {
     if (kind === "goodnotes") {
-      const bytes = buildGoodNotes(pages, W, H, S.title.trim() || "Handschrift");
+      const bytes = buildGoodNotes(pages, W, H, docTitle());
       shareFiles([new File([bytes], fileBase() + ".goodnotes", { type: "application/octet-stream" })]);
     } else if (kind === "pdf") {
       shareFiles([new File([buildPDF(pages, W, H, true)], fileBase() + ".pdf", { type: "application/pdf" })]);
@@ -789,7 +1022,7 @@ function pagePNG(pg, W, H) {
     if (p.t === "l") { g.strokeStyle = p.c; g.lineWidth = p.w; g.beginPath(); g.moveTo(p.x1, p.y1); g.lineTo(p.x2, p.y2); g.stroke(); }
     else { g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); }
   }
-  g.strokeStyle = S.color; g.globalAlpha = inkOpacity(); g.lineWidth = S.width; g.lineCap = g.lineJoin = "round";
+  g.strokeStyle = S.color; g.globalAlpha = inkOpacity(); g.lineWidth = penW(); g.lineCap = g.lineJoin = "round";
   for (const gl of pg.glyphs) if (!gl.missing) for (const s of gl.strokes) g.stroke(new Path2D(pathD(s)));
   const bin = atob(c.toDataURL("image/png").split(",")[1]);
   const out = new Uint8Array(bin.length);
@@ -810,7 +1043,7 @@ function pdfOps(pg, W, H, withInk) {
       ops.push(`${rgb(p.c)} rg ${n4(x + r)} ${n4(y)} m ${n4(x + r)} ${n4(y + q)} ${n4(x + q)} ${n4(y + r)} ${n4(x)} ${n4(y + r)} c ${n4(x - q)} ${n4(y + r)} ${n4(x - r)} ${n4(y + q)} ${n4(x - r)} ${n4(y)} c ${n4(x - r)} ${n4(y - q)} ${n4(x - q)} ${n4(y - r)} ${n4(x)} ${n4(y - r)} c ${n4(x + q)} ${n4(y - r)} ${n4(x + r)} ${n4(y - q)} ${n4(x + r)} ${n4(y)} c f`); }
   }
   if (withInk) {
-    ops.push(`${rgb(S.color)} RG ${S.width} w 1 J 1 j`);
+    ops.push(`${rgb(S.color)} RG ${penW()} w 1 J 1 j`);
     for (const gl of pg.glyphs) if (!gl.missing) for (const s of gl.strokes) {
       let cur = null, path = "";
       for (const c of smoothCommands(s)) {
@@ -987,7 +1220,7 @@ function buildGoodNotes(pages, W, H, title) {
   events.push(new Msg().bytes(1, aid).bytes(6, ab));
   event(105, aid, new Msg().bytes(2, did).bytes(3, aid));
   // Papier-Ebene
-  const LH = S.lineHeight, std = FORMATS.standard;
+  const LH = lineH(), std = [834.24, 1078.82];
   const mx = 44 * W / std[0], my = 58.6667 * H / std[1];
   const area = new Msg().bytes(1, new Msg().bytes(1, point(mx, my)).bytes(2, point(W - 2 * mx, H - 2 * my)))
     .flt(2, 28.416668).flt(3, 0.9166667).int(5, isDark(S.paperColor) ? 2 : 1);
@@ -1017,7 +1250,7 @@ function buildGoodNotes(pages, W, H, title) {
       const sid = uuid(), st = stamp(1);
       const b = new Msg().bytes(1, sid).bytes(2, EMPTY).bytes(4, color(rgba)).bytes(6, EMPTY)
         .bytes(7, new Msg().bytes(1, stamp(1))).bytes(9, EMPTY).bytes(15, st).bytes(20, EMPTY).int(21, SCHEMA_VERSION);
-      b.bytes(2, bv41(strokeTemplate(s, S.width)));
+      b.bytes(2, bv41(strokeTemplate(s, penW())));
       recs.push(new Msg().bytes(1, sid).bytes(2, st).int(8, device).int(9, ++seq).int(14, 5381).int(16, SCHEMA_VERSION));
       recs.push(new Msg().bytes(7, b));
     }
@@ -1066,10 +1299,166 @@ function zip(entries) {
   return concat([...local, cd, end]);
 }
 
+// ======================= Bibliothek =======================
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+let docs = store.get("hs-docs", null), folders = store.get("hs-folders", []);
+let currentDoc = null, currentFolder = null, docSaveTimer;
+function saveDocs() { if (!store.set("hs-docs", docs)) toast("Der Speicher ist voll – bitte unter Einstellungen ein Backup machen und alte Dokumente löschen.", 5000); }
+const saveFolders = () => store.set("hs-folders", folders);
+const fmtDate = t => { const d = new Date(t), p = n => String(n).padStart(2, "0"); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const ICON_IMG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>`;
+const ICON_FOLDER = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2h7A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>`;
+
+function showLibrary() { closeAll(); show("library"); renderLibrary(); }
+function renderLibrary() {
+  const fr = $("fonts-row"); fr.innerHTML = "";
+  const chip = document.createElement("button"); chip.className = "font-chip";
+  chip.innerHTML = `<div class="av face">${fontAvatar()}</div><span>Meine Handschrift</span>`;
+  chip.onclick = openFont; fr.appendChild(chip);
+
+  const folder = folders.find(f => f.id === currentFolder);
+  if (!folder) currentFolder = null;
+  const sub = $("lib-sub");
+  if (folder) {
+    sub.innerHTML = `<button class="circle glass" id="lib-up" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="link-btn" id="folder-rename">Umbenennen</button><button class="link-btn danger" id="folder-del">Ordner löschen</button>`;
+    sub.querySelector("span").textContent = folder.name;
+    $("lib-up").onclick = () => { currentFolder = null; renderLibrary(); };
+    $("folder-rename").onclick = () => { const n = prompt("Neuer Name des Ordners:", folder.name); if (n && n.trim()) { folder.name = n.trim(); saveFolders(); renderLibrary(); } };
+    $("folder-del").onclick = () => {
+      if (!confirm(`Ordner „${folder.name}“ löschen? Die Dokumente darin bleiben erhalten und landen wieder in der Bibliothek.`)) return;
+      docs.forEach(d => { if (d.folderId === folder.id) d.folderId = null; });
+      folders = folders.filter(f => f !== folder); saveFolders(); saveDocs(); currentFolder = null; renderLibrary();
+    };
+  } else sub.innerHTML = "";
+
+  const grid = $("doc-grid"); grid.innerHTML = "";
+  const card = (cls, thumb, title, date, onclick) => {
+    const b = document.createElement("button"); b.className = "doc " + cls;
+    b.innerHTML = `${thumb}<b></b><small></small>`;
+    b.querySelector("b").textContent = title; b.querySelector("small").textContent = date;
+    b.onclick = onclick; grid.appendChild(b);
+  };
+  card("new-doc", `<div class="th new">+</div>`, "Neu", "", newDoc);
+  if (!folder) for (const f of [...folders].sort((a, b) => a.name.localeCompare(b.name))) {
+    const n = docs.filter(d => d.folderId === f.id).length;
+    card("", `<div class="th folder">${ICON_FOLDER}</div>`, f.name, `${n} Dokument${n === 1 ? "" : "e"}`, () => { currentFolder = f.id; renderLibrary(); });
+  }
+  for (const d of docs.filter(d => (d.folderId || null) === currentFolder).sort((a, b) => b.updated - a.updated)) {
+    const thumb = d.thumb ? `<div class="th"><img alt="" src="${d.thumb}"></div>` : `<div class="th blank">${ICON_IMG}</div>`;
+    card("", thumb, docTitle(d.s), fmtDate(d.updated), () => openDoc(d));
+  }
+}
+$("lib-folder").onclick = () => {
+  const name = prompt("Name des neuen Ordners (z. B. Mathe):");
+  if (!name || !name.trim()) return;
+  folders.push({ id: uid(), name: name.trim(), created: Date.now() }); saveFolders(); renderLibrary();
+};
+$("lib-settings").onclick = () => { closeAll(); show("settings"); };
+
+function newDoc() {
+  const d = { id: uid(), s: Object.assign({}, docDefaults, { title: "", text: "", seed: (Math.random() * 1e9) | 0 }), folderId: currentFolder, created: Date.now(), updated: Date.now(), thumb: "" };
+  docs.unshift(d); saveDocs(); openDoc(d);
+}
+function openDoc(d) {
+  closeAll(); currentDoc = d; S = d.s; layoutCache = null;
+  show("editor");
+  $("w-title").value = S.title; $("w-text").value = S.text; $("w-title").placeholder = autoTitle() || "Neues Dokument";
+  buildSheet();
+  setMode(S.text.trim() && hasGlyphs() ? "hand" : "text");
+}
+// Vorschaubild der ersten Seite für die Bibliothek
+function makeThumb() {
+  if (!currentDoc) return;
+  if (!S.text.trim() || !hasGlyphs()) { currentDoc.thumb = ""; return; }
+  const L = layoutCache || layout(), pg = L.pages[0], { W, H } = L;
+  const w = 240, sc = w / W, c = document.createElement("canvas");
+  c.width = w; c.height = Math.round(H * sc);
+  const g = c.getContext("2d"); g.scale(sc, sc);
+  g.fillStyle = S.paperColor; g.fillRect(0, 0, W, H);
+  for (const p of paperPrims(W, H)) if (p.t === "l") { g.strokeStyle = p.c; g.lineWidth = p.w * 1.6; g.beginPath(); g.moveTo(p.x1, p.y1); g.lineTo(p.x2, p.y2); g.stroke(); }
+  g.strokeStyle = S.color; g.lineWidth = penW() * 1.3; g.lineCap = g.lineJoin = "round";
+  for (const gl of pg.glyphs) if (!gl.missing) for (const s of gl.strokes) g.stroke(new Path2D(pathD(s)));
+  currentDoc.thumb = c.toDataURL("image/jpeg", 0.72);
+}
+function leaveEditor() {
+  if (currentDoc) {
+    try { makeThumb(); } catch (e) { console.error(e); }
+    if (!currentDoc.s.text.trim() && !currentDoc.s.title.trim()) docs = docs.filter(d => d !== currentDoc); // leeres Dokument nicht behalten
+    saveDocs();
+  }
+  currentDoc = null; S = docDefaults; showLibrary();
+}
+
+// Dokument-Menü (•••)
+function docAction(act) {
+  closeAll();
+  if (act === "duplicate") {
+    makeThumb();
+    const copy = JSON.parse(JSON.stringify(currentDoc));
+    Object.assign(copy, { id: uid(), created: Date.now(), updated: Date.now() });
+    copy.s.title = (S.title.trim() || autoTitle()) + " (Kopie)";
+    docs.unshift(copy); saveDocs(); openDoc(copy); toast("Kopie erstellt");
+  } else if (act === "move") {
+    if (!folders.length) { toast("Lege zuerst in der Bibliothek einen Ordner an (Ordner-Symbol oben rechts)."); return; }
+    const m = $("folder-menu"); m.innerHTML = "";
+    const opts = [[null, "Kein Ordner (Bibliothek)"], ...folders.map(f => [f.id, f.name])];
+    for (const [id, name] of opts) {
+      const b = document.createElement("button"); b.innerHTML = ICON_FOLDER; b.append(name);
+      if ((currentDoc.folderId || null) === id) b.classList.add("current");
+      b.onclick = () => { currentDoc.folderId = id; saveDocs(); closeAll(); toast(id ? `In „${name}“ verschoben` : "In die Bibliothek verschoben"); };
+      m.appendChild(b);
+    }
+    openMenu(m, $("w-more"));
+  } else if (act === "delete") {
+    if (!confirm("Dieses Dokument wirklich löschen? Das kann nicht rückgängig gemacht werden.")) return;
+    docs = docs.filter(d => d !== currentDoc); saveDocs(); currentDoc = null; S = docDefaults; showLibrary();
+  }
+}
+
+// ======================= Einstellungen =======================
+let editingDefaults = false, savedS = null;
+$("set-close").onclick = showLibrary;
+$("set-defaults").onclick = () => {
+  editingDefaults = true; savedS = S; S = docDefaults; buildSheet();
+  const sh = $("sheet"); sh.style.top = "90px"; sh.classList.add("open"); $("backdrop").classList.add("open");
+};
+$("set-backup").onclick = () => {
+  const data = { app: "handschrift-studio", version: 3, saved: new Date().toISOString(), font, docs, folders, defaults: docDefaults };
+  const day = new Date().toISOString().slice(0, 10);
+  shareFiles([new File([JSON.stringify(data)], `handschrift-backup-${day}.json`, { type: "application/json" })]);
+};
+$("set-restore").onclick = () => $("restore-file").click();
+$("restore-file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app === "handschrift-studio" && data.font) {
+      if (!confirm("Backup laden? Deine Handschrift, alle Dokumente und Ordner werden durch das Backup ersetzt.")) return;
+      font = data.font; if (!font.custom) font.custom = [];
+      docs = data.docs || []; folders = data.folders || [];
+      docDefaults = Object.assign({}, defaults, data.defaults || {});
+      saveFont(); saveDocs(); saveFolders(); store.set("hs-defaults", docDefaults);
+      toast("Backup geladen"); showLibrary();
+    } else if (data.glyphs) {
+      if (hasGlyphs() && !confirm("Deine aktuelle Handschrift wird durch die Datei ersetzt. Fortfahren?")) return;
+      font = { glyphs: data.glyphs, custom: data.custom || [] }; saveFont(); toast("Handschrift geladen"); showLibrary();
+    } else throw new Error();
+  } catch { alert("Diese Datei ist kein gültiges Backup."); }
+  e.target.value = "";
+};
+
+// Erstes Öffnen: vorhandenen Text aus der Vorversion als Dokument übernehmen
+if (!docs) {
+  docs = [];
+  const old = Object.assign({}, store.get("hs2-settings", {}));
+  const prev = Object.assign({}, defaults, { title: old.title || "", text: old.text || "" }, store.get("hs3-settings", {}));
+  if (prev.text.trim()) docs.push({ id: uid(), s: prev, folderId: null, created: Date.now(), updated: Date.now(), thumb: "" });
+  saveDocs();
+}
+
 // ======================= Start =======================
 buildSheet();
-resizePad();
-selectChar(ALL_CHARS.includes(curChar) ? curChar : "a");
+showLibrary();
 </script>
 </body>
 </html>
