@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Handschrift">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Handschrift Studio</title>
 <style>
 :root {
@@ -41,6 +42,7 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 .variant { cursor: pointer; }
 .variant.editing { outline: 3px solid var(--accent); outline-offset: 1px; }
 .edit-note { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #eef2ff; border: 1px solid #c9d3fb; color: #2b3a8f; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; }
+.chars button.combo { font-size: 15px; }
 .chars button.add-char { color: var(--accent); font: 300 26px -apple-system, sans-serif; border-style: dashed; }
 header .back { font: 600 15px -apple-system, sans-serif; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
 .variant button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 12px; line-height: 1; cursor: pointer; padding: 0; }
@@ -104,6 +106,10 @@ body[data-screen="editor"] #write { display: flex; }
 .styles button.on { border-color: #4ea1ff; background: rgba(78,161,255,.14); }
 .generate { width: min(480px, 100%); height: 60px; border-radius: 999px; color: #4ea1ff; font: 600 22px -apple-system, sans-serif; cursor: pointer; flex: none; }
 .generate:active { transform: scale(.98); }
+.generate.pending { color: #fff; background: #2f7cf6; border-color: #2f7cf6; box-shadow: 0 0 0 4px rgba(47,124,246,.25); }
+.w-info .hint { color: #8cc4ff; }
+.danger-zone { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn.danger-btn { color: var(--warn); border-color: #e9c3bf; }
 .generate:disabled { color: rgba(255,255,255,.28); cursor: default; transform: none; }
 .w-top { grid-template-columns: auto 1fr auto !important; }
 .pill-group { display: flex; border-radius: 999px; padding: 3px; gap: 2px; }
@@ -230,6 +236,11 @@ body[data-screen="editor"] #write { display: flex; }
         <div class="progress"><div id="progress"></div></div>
         <div class="muted" id="progress-text"></div>
         <div id="charsets"></div>
+        <div class="danger-zone">
+          <button class="btn" id="font-restore-prev" style="display:none">Gelöschte Buchstaben wiederherstellen</button>
+          <button class="btn danger-btn" id="font-wipe">Handschrift zurücksetzen (alles löschen)</button>
+          <span class="muted">Löscht jeden Buchstaben, jedes Zeichen und jede Kombination, damit du ganz neu anfangen kannst. Vorher kommt eine Sicherheitsabfrage.</span>
+        </div>
       </div>
     </div>
   </section>
@@ -266,6 +277,7 @@ body[data-screen="editor"] #write { display: flex; }
 </div>
 
 <div class="menu glass" id="more-menu">
+  <button data-act="reroll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>Neu mischen (andere Variante)</button>
   <button data-act="duplicate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Duplizieren</button>
   <button data-act="move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>In Ordner verschieben</button>
   <button data-act="delete" class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Löschen</button>
@@ -343,7 +355,11 @@ const CHARSETS = [
   ["Französisch", "àâæçéèêëîïôœùûÿÀÂÆÇÉÈÊËÎÏÔŒÙÛŸ«»’"],
   ["Spanisch, Portugiesisch, Italienisch", "áíóúñãõìòÁÍÓÚÑÃÕÌÒ¡¿"],
   ["Sonderzeichen", "[]{}<>°§$£^~_|\\²³×÷±→•…"],
+  ["Buchstaben-Kombinationen (werden im Text automatisch benutzt)", ["ch", "sch", "ck", "ei", "ie", "eu", "äu", "au", "st", "sp", "qu", "ng", "nd", "en", "er", "ll", "ss", "tt", "ou", "oi"]],
 ];
+const charList = set => Array.isArray(set) ? set : Array.from(set);
+// Kombinationen, längste zuerst (damit „sch“ vor „ch“ gefunden wird)
+const COMBOS = CHARSETS.flatMap(c => charList(c[1])).filter(c => Array.from(c).length > 1).sort((a, b) => b.length - a.length);
 const MAX_VARIANTS = 8;
 
 const store = {
@@ -355,7 +371,7 @@ const store = {
 let font = store.get("hs-font", { glyphs: {} });
 if (!font.custom) font.custom = [];
 function saveFont() { if (!store.set("hs-font", font)) toast("Der Speicher ist voll – bitte unter Einstellungen ein Backup machen.", 5000); }
-const allChars = () => [...CHARSETS.flatMap(c => Array.from(c[1])), ...font.custom];
+const allChars = () => [...CHARSETS.flatMap(c => charList(c[1])), ...font.custom];
 const hasGlyphs = () => Object.keys(font.glyphs).length > 0;
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
@@ -453,7 +469,7 @@ const UNIT = G.base - G.cap;
 let curChar = store.get("hs-cur", "a");
 let strokes = [], active = null, penSeen = false, editIndex = null;
 
-function openFont() { closeAll(); show("font"); resizePad(); selectChar(allChars().includes(curChar) ? curChar : "a"); }
+function openFont() { closeAll(); show("font"); resizePad(); selectChar(allChars().includes(curChar) ? curChar : "a"); updateWipeUI(); }
 document.getElementById("font-back").onclick = () => showLibrary();
 
 function resizePad() {
@@ -468,7 +484,7 @@ function drawPad() {
   const line = (y, color, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.moveTo(10, y); ctx.lineTo(G.size - 10, y); ctx.stroke(); };
   line(G.cap, "#d6d0c2"); line(G.x, "#d6d0c2", [5, 5]); line(G.base, "#8a93b8"); line(G.desc, "#e6e1d5", [2, 4]);
   ctx.setLineDash([]);
-  ctx.fillStyle = "rgba(0,0,0,.05)"; ctx.font = `${UNIT * 1.4}px Georgia`; ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(0,0,0,.05)"; ctx.font = `${UNIT * 1.4 / Math.max(1, Array.from(curChar).length * 0.55)}px Georgia`; ctx.textAlign = "center";
   ctx.fillText(curChar, G.size / 2, G.base);
   ctx.strokeStyle = "#1c3a94"; ctx.lineWidth = 3.2; ctx.lineCap = ctx.lineJoin = "round";
   for (const s of strokes) {
@@ -599,7 +615,7 @@ function renderMix(list) {
 function charButton(c, grid, removable) {
   const n = (font.glyphs[c] || []).length;
   const b = document.createElement("button");
-  b.className = (n ? "has " : "") + (c === curChar ? "sel" : "");
+  b.className = (n ? "has " : "") + (c === curChar ? "sel " : "") + (Array.from(c).length > 1 ? "combo" : "");
   b.textContent = c;
   if (n) { const s = document.createElement("small"); s.textContent = n; b.appendChild(s); }
   b.onclick = () => selectChar(c);
@@ -619,7 +635,7 @@ function renderCharsets() {
   for (const [name, chars] of CHARSETS) {
     const h = document.createElement("h3"); h.textContent = name; el.appendChild(h);
     const grid = document.createElement("div"); grid.className = "chars";
-    for (const c of Array.from(chars)) done += charButton(c, grid);
+    for (const c of charList(chars)) done += charButton(c, grid);
     el.appendChild(grid);
   }
   const h = document.createElement("h3"); h.textContent = "Eigene Zeichen (z. B. Emojis)"; el.appendChild(h);
@@ -664,6 +680,25 @@ document.getElementById("font-file").onchange = async e => {
   e.target.value = "";
 };
 window.addEventListener("resize", () => { if (document.body.dataset.screen === "font") resizePad(); });
+
+// Alle Buchstaben löschen – nur nach Eintippen von LÖSCHEN; die alte Fassung bleibt als Sicherung erhalten
+function updateWipeUI() { document.getElementById("font-restore-prev").style.display = store.get("hs-font-previous", null) ? "" : "none"; }
+document.getElementById("font-wipe").onclick = () => {
+  if (!hasGlyphs()) { toast("Es sind keine Buchstaben gespeichert."); return; }
+  const n = Object.values(font.glyphs).reduce((a, l) => a + l.length, 0);
+  if (!confirm(`Willst du wirklich alles löschen?\n\nAlle ${n} gezeichneten Buchstaben, Zeichen und Kombinationen werden entfernt und du fängst ganz neu an.`)) return;
+  if (!store.set("hs-font-previous", font)) { alert("Die Sicherung passt nicht mehr in den Speicher. Bitte erst unter Einstellungen ein Backup erstellen."); return; }
+  font = { glyphs: {}, custom: font.custom || [] }; saveFont();
+  selectChar(allChars()[0]); updateWipeUI();
+  toast("Alle Buchstaben gelöscht. Du kannst jetzt neu anfangen.", 4000);
+};
+document.getElementById("font-restore-prev").onclick = () => {
+  const prev = store.get("hs-font-previous", null); if (!prev) return;
+  if (!confirm("Die gelöschten Buchstaben wiederherstellen? Was du seitdem neu geschrieben hast, wird dabei ersetzt.")) return;
+  font = prev; if (!font.custom) font.custom = []; saveFont();
+  try { localStorage.removeItem("hs-font-previous"); } catch {}
+  selectChar(curChar); updateWipeUI(); toast("Wiederhergestellt");
+};
 
 // Kleines Bild deiner Handschrift (Buchstabe A) für den Kreis in der Bibliothek
 function fontAvatar() {
@@ -723,15 +758,16 @@ $("w-title").oninput = e => { S.title = e.target.value; saveS(); };
 $("w-text").oninput = e => {
   S.text = e.target.value; saveS();
   $("w-title").placeholder = autoTitle() || "Neues Dokument"; $("w-generate").disabled = !S.text.trim();
+  updatePending();
 };
 
 // Seite so groß wie möglich, aber immer ganz sichtbar
 function fitCards() {
-  const st = $("w-stage"), [W, H] = pageSize();
+  const st = $("w-stage"), [W, H] = mode === "hand" && layoutCache ? [layoutCache.W, layoutCache.H] : pageSize();
   const w = Math.max(200, Math.min(st.clientWidth - 4, (st.clientHeight - 2) * W / H, 980));
   st.style.setProperty("--pw", w + "px"); st.style.setProperty("--pr", W / H);
 }
-window.addEventListener("resize", () => { if (document.body.classList.contains("writing")) fitCards(); });
+window.addEventListener("resize", () => { if (document.body.dataset.screen === "editor") fitCards(); });
 
 function setMode(m) {
   mode = m;
@@ -739,18 +775,30 @@ function setMode(m) {
   $("w-textcard").style.display = m === "text" ? "block" : "none";
   $("w-pages").style.display = m === "hand" ? "block" : "none";
   $("w-generate").disabled = !S.text.trim();
+  if (m === "hand" && !layoutCache) render();
   fitCards();
-  if (m === "hand") render(); else $("w-info").textContent = "";
+  if (m === "hand") updateInfo(); else $("w-info").textContent = "";
+  updatePending();
   $("w-stage").scrollTop = 0;
+}
+// Stand der Einstellungen + Text, mit dem zuletzt generiert wurde
+let generatedKey = null;
+const genKey = () => JSON.stringify(Object.assign({}, S, { title: "" }));
+const isPending = () => !layoutCache || genKey() !== generatedKey;
+function updatePending() {
+  $("w-generate").classList.toggle("pending", mode === "hand" && !!layoutCache && isPending());
+  updateInfo();
 }
 document.querySelectorAll(".w-mode [data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $("w-generate").onclick = () => {
   if (!S.text.trim()) { setMode("text"); $("w-text").focus(); toast("Füge zuerst deinen Text ein."); return; }
-  S.seed = (Math.random() * 1e9) | 0; saveS(); setMode("hand");
+  if (mode === "hand" && !isPending()) { toast("Schon aktuell – ändere zuerst etwas in den Einstellungen oder im Text."); return; }
+  closeAll(); render(); setMode("hand");
 };
 $("w-stage").addEventListener("scroll", updateInfo, { passive: true });
 function updateInfo() {
   if (mode !== "hand" || !layoutCache) return;
+  if (isPending()) { $("w-info").innerHTML = `<span class="hint">Änderungen noch nicht übernommen – tippe auf „Generieren“</span>`; return; }
   const n = layoutCache.pages.length, st = $("w-stage");
   const card = $("w-pages").querySelector(".w-card"), step = card ? card.offsetHeight + 22 : 1;
   const i = Math.min(n, Math.round(st.scrollTop / step) + 1);
@@ -876,7 +924,7 @@ $("adv-toggle").onclick = () => {
   $("adv-toggle").textContent = open ? "Feinschliff ▴" : "Feinschliff ▾";
 };
 let renderTimer;
-function changed() { if (editingDefaults) return; clearTimeout(renderTimer); renderTimer = setTimeout(() => { fitCards(); if (mode === "hand") render(); }, 50); }
+function changed() { if (editingDefaults) return; updatePending(); }
 
 // ---------- Text → Seiten ----------
 const FALLBACK = { "„": "\"", "“": "\"", "”": "\"", "«": "\"", "»": "\"", "–": "-", "‘": "'", "’": "'" };
@@ -885,6 +933,15 @@ function variantsFor(c) {
   const g = font.glyphs, base = c.normalize("NFD")[0];
   return g[c] || g[FALLBACK[c]] || (c !== c.toLowerCase() && g[c.toLowerCase()]) ||
     (base !== c && (g[base] || g[base.toLowerCase()])) || null;
+}
+// Wort → Zeichen; angelegte Kombinationen (z. B. „sch“, „ei“) werden als Ganzes benutzt
+function tokenize(word) {
+  const chars = Array.from(word), out = [];
+  for (let i = 0; i < chars.length;) {
+    const hit = COMBOS.find(k => { const n = Array.from(k).length; return chars.slice(i, i + n).join("") === k && (font.glyphs[k] || []).length; });
+    if (hit) { out.push(hit); i += Array.from(hit).length; } else { out.push(chars[i]); i++; }
+  }
+  return out;
 }
 function avgWidth(c) {
   const v = variantsFor(c); if (!v) return 0.5;
@@ -935,10 +992,11 @@ function layout() {
 
   for (const para of S.text.replace(/\r/g, "").split("\n")) {
     for (const word of para.split(/[ \t]+/).filter(Boolean)) {
-      const ww = [...word].reduce((a, c) => a + avgWidth(c) * size + track + size * 0.06, 0);
+      const toks = tokenize(word);
+      const ww = toks.reduce((a, c) => a + avgWidth(c) * size + track + size * 0.06, 0);
       if (x > left + 1 && x + ww > right) newLine();
       wordDy = R() * size * 0.06 * v; wordScale = 1 + R() * 0.08 * v;   // ganze Wörter schwanken mit
-      for (const c of word) {
+      for (const c of toks) {
         if (x + avgWidth(c) * size > right) newLine();
         placeChar(c);
       }
@@ -992,13 +1050,14 @@ function render() {
   layoutCache = layout();
   const { pages, W, H } = layoutCache;
   el.innerHTML = pages.map((pg, i) => `<div class="w-card">${pageSVG(pg, W, H, true)}${pages.length > 1 ? `<div class="w-num">${i + 1}</div>` : ""}</div>`).join("");
-  updateInfo();
+  generatedKey = genKey();
+  updatePending();
 }
 
 // ======================= Export =======================
 function fileBase() { return docTitle().replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80); }
 function exportAs(kind) {
-  if (!layoutCache) { render(); if (!layoutCache) { toast("Erst Text eingeben und Generieren drücken."); return; } }
+  if (isPending()) { render(); if (mode !== "hand") setMode("hand"); if (!layoutCache) { toast("Erst Text eingeben und Generieren drücken."); return; } }
   const { pages, W, H } = layoutCache;
   try {
     if (kind === "goodnotes") {
@@ -1360,7 +1419,7 @@ function newDoc() {
   docs.unshift(d); saveDocs(); openDoc(d);
 }
 function openDoc(d) {
-  closeAll(); currentDoc = d; S = d.s; layoutCache = null;
+  closeAll(); currentDoc = d; S = d.s; layoutCache = null; generatedKey = null;
   show("editor");
   $("w-title").value = S.title; $("w-text").value = S.text; $("w-title").placeholder = autoTitle() || "Neues Dokument";
   buildSheet();
@@ -1392,7 +1451,10 @@ function leaveEditor() {
 // Dokument-Menü (•••)
 function docAction(act) {
   closeAll();
-  if (act === "duplicate") {
+  if (act === "reroll") {
+    if (!S.text.trim()) { toast("Füge zuerst deinen Text ein."); return; }
+    S.seed = (Math.random() * 1e9) | 0; saveS(); render(); setMode("hand"); toast("Neu gemischt");
+  } else if (act === "duplicate") {
     makeThumb();
     const copy = JSON.parse(JSON.stringify(currentDoc));
     Object.assign(copy, { id: uid(), created: Date.now(), updated: Date.now() });
