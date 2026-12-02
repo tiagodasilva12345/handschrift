@@ -219,7 +219,7 @@ body[data-screen="editor"] #write { display: flex; }
         <p class="muted">Schreib auf der mittleren Linie (Grundlinie). Kleinbuchstaben bis zur gestrichelten Linie, Großbuchstaben bis zur oberen Linie. Am besten mit Apple Pencil auf dem iPad.</p>
         <h2 style="margin-top:14px">Gespeicherte Varianten <span class="muted" style="font-weight:400">· antippen zum Bearbeiten, × zum Löschen</span></h2>
         <div class="variants" id="variants"></div>
-        <h2 style="margin-top:16px">So kommen sie im Text vor</h2>
+        <h2 style="margin-top:16px">So mischt die App deine Varianten</h2>
         <div class="mix" id="mix"></div>
         <div class="muted" id="mix-note"></div>
       </div>
@@ -344,7 +344,8 @@ body[data-screen="editor"] #write { display: flex; }
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module">
+<script>
+"use strict";
 // ======================= Grundlagen =======================
 const CHARSETS = [
   ["Kleinbuchstaben", "abcdefghijklmnopqrstuvwxyzäöüß"],
@@ -361,79 +362,10 @@ const charList = set => Array.isArray(set) ? set : Array.from(set);
 const COMBOS = CHARSETS.flatMap(c => charList(c[1])).filter(c => Array.from(c).length > 1).sort((a, b) => b.length - a.length);
 const MAX_VARIANTS = 8;
 
-// Speicher: IndexedDB (groß, praktisch unbegrenzt) statt localStorage (nur ca. 5 MB).
-// Alles liegt beim Start im Arbeitsspeicher; Änderungen werden kurz danach im Hintergrund gesichert.
-const KEYS = ["hs-font", "hs-docs", "hs-folders", "hs-defaults", "hs-font-previous", "hs-cur", "hs2-settings", "hs3-settings"];
-const idb = (() => {
-  let dbp = null;
-  // Öffnet die Datenbank; fehlt das Speicherfach (z. B. leere Datenbank), wird es mit neuer Version angelegt
-  const openVersion = version => new Promise((res, rej) => {
-    const r = version ? indexedDB.open("handschrift-studio", version) : indexedDB.open("handschrift-studio");
-    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
-    r.onsuccess = () => {
-      const db = r.result;
-      if (db.objectStoreNames.contains("kv")) return res(db);
-      const next = db.version + 1; db.close(); openVersion(next).then(res, rej);
-    };
-    r.onerror = () => rej(r.error);
-  });
-  const open = () => dbp || (dbp = openVersion());
-  const run = async (mode, fn) => {
-    const db = await open();
-    return new Promise((res, rej) => {
-      const t = db.transaction("kv", mode), req = fn(t.objectStore("kv"));
-      t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
-    });
-  };
-  return { get: k => run("readonly", s => s.get(k)), set: (k, v) => run("readwrite", s => s.put(v, k)), del: k => run("readwrite", s => s.delete(k)) };
-})();
-const mem = {}, pending = new Map();
-let useIDB = true, flushTimer = null, warned = false;
-function flush() {
-  clearTimeout(flushTimer); flushTimer = null;
-  for (const [k, v] of pending) {
-    pending.delete(k);
-    const job = v === undefined ? idb.del(k) : idb.set(k, v);
-    job.catch(e => { console.error(e); if (!warned) { warned = true; toast("Speichern hat nicht geklappt – bitte unter Einstellungen ein Backup machen.", 6000); } });
-  }
-}
 const store = {
-  get(k, d) { return mem[k] === undefined ? d : mem[k]; },
-  set(k, v) {
-    mem[k] = v;
-    if (!useIDB) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
-    pending.set(k, v); if (!flushTimer) flushTimer = setTimeout(flush, 250);
-    return true;
-  },
-  del(k) {
-    delete mem[k];
-    if (!useIDB) { try { localStorage.removeItem(k); } catch {} return; }
-    pending.set(k, undefined); if (!flushTimer) flushTimer = setTimeout(flush, 250);
-  },
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-// Beim Schließen/Wechseln der App sofort sichern
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
-window.addEventListener("pagehide", flush);
-// Laden + einmaliger Umzug der alten Daten aus localStorage
-async function initStore() {
-  try {
-    const moved = [];
-    for (const k of KEYS) {
-      let v = await idb.get(k);
-      if (v === undefined) {
-        const raw = localStorage.getItem(k);
-        if (raw != null) { v = JSON.parse(raw); await idb.set(k, v); moved.push(k); }
-      }
-      if (v !== undefined) mem[k] = v;
-    }
-    // erst nach erfolgreichem Umzug den kleinen Speicher freiräumen
-    for (const k of moved) if ((await idb.get(k)) !== undefined) localStorage.removeItem(k);
-  } catch (e) {
-    console.error(e); useIDB = false;
-    for (const k of KEYS) { try { const raw = localStorage.getItem(k); if (raw != null) mem[k] = JSON.parse(raw); } catch {} }
-  }
-}
-await initStore();
 // Deine Handschrift: { glyphs: { "a": [ {strokes: [[[x,y],...],...], w}, ... ] }, custom: ["😀", …] }
 // Einheiten: Großbuchstabenhöhe = 1, Grundlinie bei y = 0, nach oben negativ.
 let font = store.get("hs-font", { glyphs: {} });
@@ -668,13 +600,17 @@ function renderVariants() {
 }
 function renderMix(list) {
   const el = document.getElementById("mix"), note = document.getElementById("mix-note");
+  const counts = [...new Set(list.map(g => g.strokes.length))];
   if (list.length < 2) {
     el.innerHTML = "";
-    note.textContent = "Gib mehrere Varianten – im Text kommen sie dann der Reihe nach vor, so sieht nicht jeder Buchstabe gleich aus.";
+    note.textContent = "Gib mindestens 2 Varianten – dann sieht jedes Zeichen im Text ein bisschen anders aus (Mischung aus deinen Varianten).";
     return;
   }
-  el.innerHTML = Array.from({ length: 8 }, (_, i) => glyphSVG(list[i % list.length])).join("");
-  note.textContent = `Im Text kommen zuerst alle ${list.length} Varianten der Reihe nach, danach zufällig – auch mal zweimal dieselbe hintereinander, wie beim echten Schreiben. Die Form bleibt dabei genau so, wie du sie gezeichnet hast.`;
+  const rnd = mulberry32((Math.random() * 1e9) | 0);
+  el.innerHTML = Array.from({ length: 8 }, () => glyphSVG(blendGlyph(list, rnd))).join("");
+  note.textContent = counts.length > 1
+    ? `Tipp: Deine Varianten haben unterschiedlich viele Striche (${counts.join(", ")}). Gemischt werden nur Varianten mit gleicher Strichanzahl – schreib das Zeichen am besten immer in gleich vielen Zügen.`
+    : "Jedes Zeichen im Text ist eine neue, zufällige Mischung deiner Varianten.";
 }
 function charButton(c, grid, removable) {
   const n = (font.glyphs[c] || []).length;
@@ -760,7 +696,7 @@ document.getElementById("font-restore-prev").onclick = () => {
   const prev = store.get("hs-font-previous", null); if (!prev) return;
   if (!confirm("Die gelöschten Buchstaben wiederherstellen? Was du seitdem neu geschrieben hast, wird dabei ersetzt.")) return;
   font = prev; if (!font.custom) font.custom = []; saveFont();
-  store.del("hs-font-previous");
+  try { localStorage.removeItem("hs-font-previous"); } catch {}
   selectChar(curChar); updateWipeUI(); toast("Wiederhergestellt");
 };
 
@@ -1021,7 +957,7 @@ function layout() {
   const track = S.tracking / 100 * size;
   const left = S.marginLeft, right = Math.max(left + 60, W - S.marginRight);
   const lastLine = Math.max(0, Math.floor((H - LH * 0.4) / LH) - 1 - S.linesBottom);
-  const pages = [], missing = new Set(), seen = new Map();
+  const pages = [], missing = new Set();
   let page, x, line, lineSlope, wordDy = 0, wordScale = 1;
   const base = () => LH * (line + 1);
   const newLineState = () => { x = left + R() * size * 0.2 * v; lineSlope = R() * 0.01 * v; };
@@ -1032,15 +968,26 @@ function layout() {
   const placeChar = c => {
     const vars = variantsFor(c);
     if (!vars) { missing.add(c); const w = 0.55 * size; page.glyphs.push({ missing: true, x, y: base() - size, w, h: size }); x += w + track; return; }
-    // Erster Durchgang der Reihe nach (1., 2., 3. Variante …), danach zufällig – auch mal doppelt
-    const k0 = (seen.get(c) || 0); seen.set(c, k0 + 1);
-    const g = vars[k0 < vars.length ? k0 : Math.floor(rnd() * vars.length)];
-    // Form bleibt genau wie gezeichnet: nur Position, gleichmäßige Größe und deine Schräglage ändern sich
-    const sc = size * wordScale * (1 + R() * 0.08 * v);
-    const dy = wordDy + R() * size * 0.06 * v + (x - left) * lineSlope - size * 0.03;
-    const out = g.strokes.map(s => s.map(([gx, gy]) => [x + (gx - slant * gy) * sc, base() + dy + gy * sc]));
+    const g = blendGlyph(vars, rnd);
+    const sc = size * wordScale * (1 + R() * 0.12 * v);
+    const sx = sc * (1 + R() * 0.1 * v), sy = sc * (1 + R() * 0.1 * v);
+    const k = slant + R() * 0.16 * v;
+    const rot = R() * 0.07 * v, cr = Math.cos(rot), sr = Math.sin(rot);
+    const dy = wordDy + R() * size * 0.07 * v + (x - left) * lineSlope - size * 0.03;
+    // Weiche Verformung: jeder Buchstabe sieht etwas anders aus, auch wenn es nur eine Variante gibt
+    const wa = 0.045 * v, f1 = 2 + rnd() * 3, f2 = 2 + rnd() * 3, p1 = rnd() * 6.28, p2 = rnd() * 6.28;
+    const cx = g.w / 2, cy = -0.35;
+    const out = g.strokes.map(s => {
+      // Striche eines Buchstabens verrutschen leicht gegeneinander (z. B. t-Strich, i-Punkt)
+      const ox = R() * 0.06 * v, oy = R() * 0.05 * v;
+      return s.map(([gx, gy]) => {
+        const px = gx + ox + wa * Math.sin(gy * f1 + p1), py = gy + oy + wa * Math.sin(gx * f2 + p2);
+        const rx = cx + (px - cx) * cr - (py - cy) * sr, ry = cy + (px - cx) * sr + (py - cy) * cr;
+        return [x + (rx - k * ry) * sx, base() + dy + ry * sy];
+      });
+    });
     page.glyphs.push({ char: c, strokes: out });
-    x += g.w * sc + track * (1 + R() * 0.7 * v) + size * 0.06;
+    x += g.w * sx + track * (1 + R() * 0.7 * v) + size * 0.06;
   };
 
   for (const para of S.text.replace(/\r/g, "").split("\n")) {
